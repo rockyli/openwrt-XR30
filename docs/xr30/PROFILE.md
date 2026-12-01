@@ -249,6 +249,13 @@ and both LAN and Wi-Fi clients. Record the actual egress when wired WAN is
 also connected. With retained static/extended prefixes, verify IA_PD before
 reporting PD. The per-modem acceptance checks are in [the XR30 test list](TODO.md).
 
+## VXLAN
+
+The image includes `vxlan` for netifd and `kmod-vxlan` for the kernel.
+The two endpoints can be configured in `/etc/config/network` after deployment.
+Set the VNI, peer addresses, bridge membership and firewall policy for the
+site. Installing the packages alone leaves the tunnel unconfigured.
+
 ## Wireless defaults
 
 On a clean installation the integrated 5 GHz radio starts a LAN access point
