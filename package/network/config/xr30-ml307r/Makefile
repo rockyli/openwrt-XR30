@@ -2,7 +2,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=xr30-ml307r
-PKG_RELEASE:=4
+PKG_RELEASE:=5
 PKG_LICENSE:=GPL-2.0-only
 
 include $(INCLUDE_DIR)/package.mk
@@ -10,8 +10,9 @@ include $(INCLUDE_DIR)/package.mk
 define Package/xr30-ml307r
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=XR30 ML307R and HandsomeMod USB Ethernet uplink defaults
-  DEPENDS:=@TARGET_mediatek_filogic +kmod-usb-net-cdc-ether +kmod-usb-net-rndis +odhcp6c +ucode-mod-uci +ucode-mod-ubus +ucode-mod-fs
+  TITLE:=XR30 USB cellular uplink defaults for ML307R, HandsomeMod and iPhone
+  DEPENDS:=@TARGET_mediatek_filogic +kmod-usb-net-cdc-ether +kmod-usb-net-rndis \
+	+kmod-usb-net-ipheth +usbmuxd +odhcp6c +ucode-mod-uci +ucode-mod-ubus +ucode-mod-fs
   PKGARCH:=all
 endef
 

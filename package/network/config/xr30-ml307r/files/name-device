@@ -3,10 +3,11 @@
 matches_modem() {
 	local path="$1/device" driver vendor product label
 	driver=$(readlink "$path/driver") || return 1
-	case "${driver##*/}" in cdc_ether|rndis_host) ;; *) return 1 ;; esac
+	case "${driver##*/}" in cdc_ether|rndis_host|ipheth) ;; *) return 1 ;; esac
 	read -r vendor < "$path/../idVendor" || return 1
 	read -r product < "$path/../idProduct" || return 1
 	case "$vendor:$product:${driver##*/}" in
+		05ac:*:ipheth) return 0 ;;
 		2ecc:3012:cdc_ether) return 0 ;;
 		18d1:d001:rndis_host|18d1:d001:cdc_ether)
 			IFS= read -r label < "$path/../product" && [ "$label" = 'HandsomeMod Device' ] ;;
