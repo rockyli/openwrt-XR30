@@ -251,8 +251,10 @@ reporting PD. The per-modem acceptance checks are in [the XR30 test list](TODO.m
 
 ## VXLAN
 
-The image includes `vxlan` for netifd and `kmod-vxlan` for the kernel.
-The two endpoints can be configured in `/etc/config/network` after deployment.
+The image includes `vxlan` for netifd, `kmod-vxlan` for the kernel and
+`luci-proto-vxlan` for the web interface. On each endpoint, open
+**Network > Interfaces > Add new interface** and select **VXLAN (RFC7348)**
+for an IPv4 underlay, or configure the tunnel in `/etc/config/network`.
 Set the VNI, peer addresses, bridge membership and firewall policy for the
 site. Installing the packages alone leaves the tunnel unconfigured.
 

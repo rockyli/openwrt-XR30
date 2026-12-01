@@ -240,7 +240,7 @@ jobs:
             2>&1 | tee "$OUTPUT_DIR/https-image-check.log"
           for pkg in xr30-ml307r kmod-usb-net kmod-usb-net-cdc-ether kmod-usb-net-rndis \
                      kmod-usb-net-ipheth usbmuxd libimobiledevice-utils odhcp6c odhcpd-ipv6only \
-                     vxlan kmod-vxlan \
+                     vxlan kmod-vxlan luci-proto-vxlan ip-bridge \
                      firewall4 ucode-mod-uci ucode-mod-ubus ucode-mod-fs wifi-scripts wpad-basic-mbedtls; do
             grep -q "^$pkg - " "$OUTPUT_DIR/xr30-installed-packages.manifest"
           done
@@ -251,6 +251,9 @@ jobs:
                             lib/netifd/proto/vxlan.sh \
                             usr/sbin/usbmuxd etc/rc.d/S94usbmuxd etc/hotplug.d/usb/40-usbmuxd usr/bin/idevicepair; do
             test -x "${rootfs[0]}/$executable"
+          done
+          for proto in vxlan vxlan6; do
+            test -s "${rootfs[0]}/www/luci-static/resources/protocol/$proto.js"
           done
           test -s "${rootfs[0]}/etc/config/tailscale"
           grep -Eq '^/etc/config/tailscale [[:xdigit:]]{64}$' "${rootfs[0]}/lib/apk/packages/tailscale.conffiles_static"
@@ -309,12 +312,13 @@ jobs:
           Upgrade from older images: verify sysupgrade -l includes the certificate and key before flashing.
           Kernel configuration is derived from the pinned official release; ABI and kmod feed checks passed.
           Tailscale core and kmod-tun are installed in the device image. The daemon is enabled at boot.
-          VXLAN support is installed. Configure tunnel peers, bridging and firewall policy per site.
           Before upgrading, check sysupgrade -l for your active Tailscale state file (default /etc/tailscale/tailscaled.state).
           After a retained upgrade, verify the original node ID, a fresh Tailnet SSH login and authenticated LuCI before running PSG.
           Signed official feeds passed dependency simulation for the optional Tailscale LuCI panel, INET diagnostics and TPROXY modules.
           Actual module loading and application operation still require hardware validation.
           OpenClash and the Tailscale/OpenClash LuCI apps can be installed separately after flashing.
+          Configure VXLAN in LuCI under Network > Interfaces > Add new interface.
+          Set tunnel peers, bridging and firewall policy per site.
           Fresh defaults: LAN/failsafe 192.168.10.1/24; LAN DHCP pool .100-.249, 12h leases.
           Cellular DHCP supports one ML307R, UFI001C, UFI003C or paired USB-tethered iPhone. Working wired WAN takes priority.
           For iPhone, enable Personal Hotspot, unlock the phone and trust this router. Check pairing with idevicepair validate.
