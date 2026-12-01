@@ -182,17 +182,20 @@ hardware matrix independently of Sidecar installation.
 The XR30 image matches the ML307R on `2ecc:3012` with `cdc_ether`.
 For the UFI001C and UFI003C it requires `18d1:d001`, the exact product
 string `HandsomeMod Device`, and either `rndis_host` (RNDIS) or `cdc_ether`
-(CDC Ethernet). Boot discovery, hotplug naming and retained cellular6 setup
-all use this matcher. Attach one modem at a time, directly or
-via a USB hub. The net hotplug handler names the matching network device `cell0`. A scan before
-netifd starts covers a modem already attached at power-on. The `cellular`
+(CDC Ethernet). For iPhone USB Personal Hotspot the matcher requires the
+Apple vendor ID `05ac` and a network interface bound to `ipheth`. Boot discovery,
+hotplug naming and retained cellular6 setup all use this matcher. Attach one
+cellular uplink at a time, directly or via a USB hub. The net hotplug handler
+names the matching network device `cell0`. A scan before netifd starts also
+checks network devices present at power-on. The `cellular`
 interface requests IPv4, gateway and DNS via DHCP and joins the default
 masquerading WAN zone. Its route metric of 100 gives a connected default wired
 WAN (metric 0) priority. This uses kernel routes, without Internet health probes.
 Existing user-defined `cellular` settings take precedence on a retained upgrade.
-The previous factory binding to `ml307r0` also works with all three modems.
-If retaining a temporary `ufi_test` DHCP client on `usb0`, remove that test
-interface before the upgrade so it cannot claim the modem during enumeration.
+The previous factory binding to `ml307r0` applies to every supported device.
+If a temporary DHCP client such as `ufi_test` or `iphone_test` still uses the
+USB network device, remove that test interface before upgrading so the factory
+client can acquire the lease.
 
 On hardware, test a clean boot with the wired WAN disconnected. From a LAN
 client, log into LuCI over HTTPS, then check that `ifstatus cellular` reports
@@ -202,6 +205,22 @@ modem attached. With both uplinks connected, verify wired routing takes
 priority. Swap modems and check that each receives its own lease on `cellular`.
 A UFI without a working SIM can still grant a local DHCP lease. Verify mobile
 Internet separately with an active data SIM.
+
+### Pair an iPhone for USB Personal Hotspot
+
+On the iPhone, enable cellular data and **Personal Hotspot → Allow Others to
+Join**. Unlock the phone, connect it to the XR30 with a data-capable USB cable
+and approve **Trust This Computer** when prompted. The firmware includes
+`usbmuxd` for pairing and `ipheth` for the network connection. On the XR30,
+run `idevicepair validate` to check the pairing. If pairing is needed, run
+`idevicepair pair`, approve the prompt on the phone and repeat validation.
+[Apple USB Personal Hotspot instructions](https://support.apple.com/en-us/111785)
+
+Check `ifstatus cellular` for the expected `l3_device` and IPv4 lease.
+Before a settings-preserving upgrade, check `sysupgrade -l` for the pairing
+records under `/etc/lockdown/` on the paired XR30. Keep the records in that
+router's private backup. First pairing, locked-phone reconnect, XR30 reboot
+and mobile Internet access still require an iPhone hardware test.
 
 ### Cellular IPv6
 
