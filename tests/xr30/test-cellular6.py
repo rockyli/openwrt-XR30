@@ -152,11 +152,14 @@ export function connect() {
             script = script.replace("/etc/xr30-cellular6-auto", str(self.root / "auto"))
             (self.root / name).write_text(script)
 
-        self.network["cellular"]["device"] = self.live[0]["device"] = "usb0"
         for vid, pid, driver, label, accepted in [
             ("18d1", "d001", "cdc_ether", "HandsomeMod Device", True),
             ("18d1", "d001", "rndis_host", "HandsomeMod Device", True),
             ("2ecc", "3012", "cdc_ether", "ML307R", True),
+            ("05ac", "12a8", "ipheth", "iPhone", True),
+            ("05ac", "1234", "ipheth", "", True),
+            ("05ac", "12a8", "cdc_ether", "iPhone", False),
+            ("1234", "12a8", "ipheth", "iPhone", False),
             ("1234", "5678", "cdc_ether", "USB Ethernet", False),
             ("1234", "d001", "cdc_ether", "HandsomeMod Device", False),
             ("18d1", "d002", "cdc_ether", "HandsomeMod Device", False),
@@ -165,15 +168,19 @@ export function connect() {
             ("2ecc", "3012", "rndis_host", "ML307R", False),
         ]:
             with self.subTest(vid=vid, pid=pid, driver=driver, label=label):
-                self.modem("usb0", vid, pid, driver, label)
+                nic = "eth2" if driver == "ipheth" else "usb0"
+                self.network["cellular"]["device"] = self.live[0]["device"] = nic
+                self.modem(nic, vid, pid, driver, label)
                 self.assertEqual(self.evaluate() is not None, accepted)
                 for target in ("ml307r0", "cell0"):
                     env = dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"],
-                               TARGET=target, ACTION="add", DEVICENAME="usb0", MATCHER=str(FILES / "name-device"))
+                               TARGET=target, ACTION="add", DEVICENAME=nic, MATCHER=str(FILES / "name-device"))
                     for entry in ['. ./init && start', '. ./hotplug']:
                         with self.subTest(target=target, entry=entry):
                             out = subprocess.check_output(["sh", "-c", entry], cwd=self.root, env=env, text=True)
-                            self.assertEqual(out.strip(), f"link set dev usb0 name {target}" if accepted else "")
+                            self.assertEqual(out.strip(), f"link set dev {nic} name {target}" if accepted else "")
+                (self.net / nic / "device").unlink()
+                (self.net / nic).rmdir()
 
     def test_unrelated_hardware_and_conflicting_firewall(self):
         self.modem("cell0", "18d1", "d001", "rndis_host", "another device")

@@ -238,18 +238,24 @@ jobs:
           python3 .github/workflows/scripts/check-xr30-https-image.py \
             --rootfs "${rootfs[0]}" --manifest "$OUTPUT_DIR/xr30-installed-packages.manifest" \
             2>&1 | tee "$OUTPUT_DIR/https-image-check.log"
-          for pkg in xr30-ml307r kmod-usb-net kmod-usb-net-cdc-ether kmod-usb-net-rndis odhcp6c odhcpd-ipv6only firewall4 ucode-mod-uci ucode-mod-ubus ucode-mod-fs wifi-scripts wpad-basic-mbedtls; do
-            grep -Fq "$pkg - " "$OUTPUT_DIR/xr30-installed-packages.manifest"
+          for pkg in xr30-ml307r kmod-usb-net kmod-usb-net-cdc-ether kmod-usb-net-rndis \
+                     kmod-usb-net-ipheth usbmuxd libimobiledevice-utils odhcp6c odhcpd-ipv6only \
+                     firewall4 ucode-mod-uci ucode-mod-ubus ucode-mod-fs wifi-scripts wpad-basic-mbedtls; do
+            grep -q "^$pkg - " "$OUTPUT_DIR/xr30-installed-packages.manifest"
           done
-          for module in usbnet cdc_ether rndis_host tun; do
+          for module in usbnet cdc_ether rndis_host ipheth tun; do
             test -n "$(find "${rootfs[0]}/lib/modules" -type f -name "$module.ko*" -print -quit)"
           done
-          for executable in usr/sbin/tailscale usr/sbin/tailscaled etc/init.d/tailscale etc/rc.d/S80tailscale; do
+          for executable in usr/sbin/tailscale usr/sbin/tailscaled etc/init.d/tailscale etc/rc.d/S80tailscale \
+                            usr/sbin/usbmuxd etc/rc.d/S94usbmuxd etc/hotplug.d/usb/40-usbmuxd usr/bin/idevicepair; do
             test -x "${rootfs[0]}/$executable"
           done
           test -s "${rootfs[0]}/etc/config/tailscale"
           grep -Eq '^/etc/config/tailscale [[:xdigit:]]{64}$' "${rootfs[0]}/lib/apk/packages/tailscale.conffiles_static"
           grep -Fxq /etc/tailscale/ "${rootfs[0]}/lib/upgrade/keep.d/tailscale"
+          grep -Fxq /etc/lockdown "${rootfs[0]}/lib/upgrade/keep.d/usbmuxd"
+          pairing_records=("${rootfs[0]}"/etc/lockdown/*.plist)
+          test "${#pairing_records[@]}" -eq 0
           test ! -e "${rootfs[0]}/etc/tailscale/tailscaled.state"
           test ! -L "${rootfs[0]}/etc/tailscale/tailscaled.state"
           test -x "${rootfs[0]}/usr/libexec/xr30-name-ml307r"
@@ -257,6 +263,7 @@ jobs:
           test -s "${rootfs[0]}/etc/uci-defaults/90-xr30-ml307r"
           test -L "${rootfs[0]}/etc/rc.d/S19xr30-ml307r"
           grep -Fxq rndis_host "${rootfs[0]}/etc/modules.d/usb-net-rndis"
+          grep -Fxq ipheth "${rootfs[0]}/etc/modules.d/usb-net-ipheth"
           cmp package/network/config/xr30-ml307r/files/name-device "${rootfs[0]}/usr/libexec/xr30-name-ml307r"
           cmp package/network/config/xr30-ml307r/files/defaults "${rootfs[0]}/etc/uci-defaults/90-xr30-ml307r"
           test -x "${rootfs[0]}/usr/libexec/xr30-cellular6"
@@ -306,7 +313,8 @@ jobs:
           Actual module loading and application operation still require hardware validation.
           OpenClash and the Tailscale/OpenClash LuCI apps can be installed separately after flashing.
           Fresh defaults: LAN/failsafe 192.168.10.1/24; LAN DHCP pool .100-.249, 12h leases.
-          Cellular DHCP: attach one ML307R, UFI001C or UFI003C; working wired WAN takes priority.
+          Cellular DHCP supports one ML307R, UFI001C, UFI003C or paired USB-tethered iPhone. Working wired WAN takes priority.
+          For iPhone, enable Personal Hotspot, unlock the phone and trust this router. Check pairing with idevicepair validate.
           Cellular IPv6: cellular6 requests an address and PD. Retained configurations can use an existing DHCPv6 interface.
           Verify router IPv6 and delegated LAN/Wi-Fi connectivity separately for each modem and APN.
           Clean wireless setup: 5 GHz LAN AP, WPA2-PSK/CCMP, CN channel 36 at up to 80 MHz.
