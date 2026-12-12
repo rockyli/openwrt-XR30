@@ -241,8 +241,17 @@ jobs:
           for pkg in xr30-ml307r kmod-usb-net kmod-usb-net-cdc-ether kmod-usb-net-rndis \
                      kmod-usb-net-ipheth usbmuxd libimobiledevice-utils odhcp6c odhcpd-ipv6only \
                      vxlan kmod-vxlan luci-proto-vxlan ip-bridge \
-                     firewall4 ucode-mod-uci ucode-mod-ubus ucode-mod-fs wifi-scripts wpad-basic-mbedtls; do
+                     firewall4 ucode-mod-uci ucode-mod-ubus ucode-mod-fs wifi-scripts; do
             grep -q "^$pkg - " "$OUTPUT_DIR/xr30-installed-packages.manifest"
+          done
+          wpad_packages=$(awk '$1 ~ /^wpad(-|$)/ {print $1}' "$OUTPUT_DIR/xr30-installed-packages.manifest")
+          if [[ "$wpad_packages" != wpad-mbedtls ]]; then
+            echo "::error::Expected only wpad-mbedtls in the XR30 rootfs, found: ${wpad_packages:-none}"
+            exit 1
+          fi
+          test -x "${rootfs[0]}/usr/sbin/wpad"
+          for entry in hostapd wpa_supplicant; do
+            test "$(readlink "${rootfs[0]}/usr/sbin/$entry")" = wpad
           done
           for module in usbnet cdc_ether rndis_host ipheth tun vxlan; do
             test -n "$(find "${rootfs[0]}/lib/modules" -type f -name "$module.ko*" -print -quit)"
