@@ -1,11 +1,13 @@
 # CMCC XR30 / RAX3000Z development
 
+[用户指南](USER-GUIDE.md) · [Test matrix](TEST-MATRIX.md) · [Release criteria](RELEASE.md) · [Changes](../../CHANGELOG.md)
+
 This public repository starts from official OpenWrt. The initial development
 branch is based on `v25.12.5` (`f0a60eee2fe051741c643ea6118718aae1ef17fb`).
 The initial [XR30 personal profile](PROFILE.md) adds an XR30 build option and
-runtime model while retaining RAX3000M compatibility. It is not yet an
-independent upstream device port and has not produced hardware-tested XR30
-release images.
+runtime model while retaining RAX3000M compatibility. This remains an independent downstream customization.
+The [#22 results](TEST-MATRIX.md) cover selected hardware scenarios on two
+eMMC devices. Full release acceptance is pending.
 
 The current integration baseline is `v25.12.6`
 (`64900e756efa667774214f9c6b17c113222e01f7`). The official build metadata and
