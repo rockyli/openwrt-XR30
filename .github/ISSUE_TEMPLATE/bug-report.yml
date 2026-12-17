@@ -1,10 +1,17 @@
-name: Bug report
-description: Create a bug report to help us improve
+name: OpenWrt bug report (upstream only)
+description: For XR30 firmware, use the XR30 form instead.
 labels:
   - bug
   - bug-report
   - to-triage
 body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is inherited from OpenWrt. Posting here does not notify the upstream project.
+        Use the [XR30 form](https://github.com/rockyli/openwrt-XR30/issues/new?template=xr30.yml) for XR30 firmware.
+        For unmodified OpenWrt, see [upstream](https://github.com/openwrt/openwrt/issues).
+        Never post credentials, private device data or vulnerability details here.
   - type: textarea
     id: description
     attributes:
@@ -82,7 +89,7 @@ body:
     attributes:
       label: Diffconfig
       description: |
-        In case of a self-built image, please attach diffconfig.
+        For a self-built image, share only the relevant, sanitized lines of diffconfig. Review locally first.
         ```./scripts/diffconfig.sh```
       render: text
   - type: checkboxes

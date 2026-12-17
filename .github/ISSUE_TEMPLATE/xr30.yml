@@ -1,0 +1,81 @@
+name: XR30 故障与兼容性反馈
+description: Report an XR30 firmware issue or share a compatibility result. 支持中文和英文。
+title: "[XR30] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这是公开表单。报告未公开漏洞前请先阅读 [SECURITY.md](https://github.com/rockyli/openwrt-XR30/blob/xr30-25.12/SECURITY.md)。
+        不要上传完整日志、备份、配置、标签照片或凭据。不确定时填写“未知”，无需为报告而刷机。
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 报告类型 / Report type
+      options:
+        - 故障或回归 / Bug or regression
+        - 兼容性测试 / Compatibility result
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: 路由器型号、硬件及存储类型 / Hardware and storage
+      placeholder: XR30 / RAX3000Z, DDR4, eMMC
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: 固件版本与构建号或提交 / Firmware version and build or commit
+      placeholder: 25.12.x-XR30, build number or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: 安装方式 / Installation
+      options:
+        - 首次安装 / First installation
+        - 保留配置升级 / Upgrade with settings
+        - 不保留配置升级 / Upgrade without settings
+        - 其他或未知 / Other or unknown
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 环境与复现或测试步骤 / Setup and steps
+      description: 写明相关改动和外设型号。USB 请注明直连或 Hub、断电启动或软件重启。
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: 测试结果 / Outcome
+      options:
+        - 失败 / Failed
+        - 部分可用 / Partial
+        - 通过 / Passed
+        - 尚未确定 / Inconclusive
+    validations:
+      required: true
+  - type: textarea
+    id: findings
+    attributes:
+      label: 预期和实际表现 / Expected and observed behavior
+      description: 注明尝试次数、未测范围及恢复方法。网络问题请区分获取地址、路由器联网和下挂终端联网。
+    validations:
+      required: true
+  - type: textarea
+    id: excerpt
+    attributes:
+      label: 可选的脱敏错误片段 / Optional sanitized excerpt
+      description: 仅粘贴必要的几行，移除地址、设备标识、主机名和个人信息。
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 公开前检查 / Before posting
+      options:
+        - label: 已排除敏感信息和未公开漏洞细节。I removed sensitive data and private vulnerability details.
+          required: true

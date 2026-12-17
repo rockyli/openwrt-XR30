@@ -1,3 +1,24 @@
+## XR30 变更说明
+
+<!-- 修改目标分支请选择 xr30-25.12。请删除不适用的提示。未公开漏洞请按 SECURITY.md 私下报告。 -->
+
+- 解决的问题及相关议题
+- 改动、适用范围与用户可见变化
+- 升级影响、兼容风险与恢复方法
+
+## 验证
+
+- 自动化检查及结果
+- 实机型号、存储类型、安装方式与实测结果
+- 未验证范围及原因
+
+## 来源和复核
+
+- 原作者、来源与许可（如适用）
+- AI 辅助范围与人工核对方式（如适用）
+- [ ] 已复核变更及附件，不含设备备份、身份信息、凭据或未脱敏日志。
+
+<!-- Original OpenWrt contribution guidance follows for reference.
 Thanks for your contribution to OpenWrt!
 
 To help keep the codebase consistent and readable,
@@ -6,3 +27,4 @@ we ask you to follow the rules you find in the wiki at this link
 https://openwrt.org/submitting-patches
 
 Please remove this message before posting the pull request.
+-->
