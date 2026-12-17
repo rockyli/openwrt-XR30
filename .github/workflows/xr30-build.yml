@@ -72,6 +72,7 @@ jobs:
         working-directory: ${{ env.BUILD_DIR }}
         run: |
           python3 .github/workflows/scripts/test-xr30-image-recipes.py
+          python3 .github/workflows/scripts/test-xr30-late-xhci.py
           python3 .github/workflows/scripts/test-xr30-official-abi.py
           python3 .github/workflows/scripts/test-xr30-wireless-image.py
           python3 .github/workflows/scripts/test-xr30-https.py
@@ -157,6 +158,12 @@ jobs:
               exit 1
             fi
           } 2>&1 | tee "$OUTPUT_DIR/world-preflight.log"
+          # This disposable checkout builds the late-xHCI experiment only.
+          # Include after BuildImage so the XR30-specific rootfs path is known.
+          image_mk=target/linux/mediatek/image/Makefile
+          git diff --exit-code -- "$image_mk"
+          printf '\ninclude $(TOPDIR)/.github/workflows/scripts/xr30-late-xhci.mk\n' >> "$image_mk"
+          git diff -- "$image_mk" > "$OUTPUT_DIR/experiment-image.diff"
           make -j"$jobs" XR30_ORDERED_WORLD=1 V=s world 2>&1 | tee "$OUTPUT_DIR/build.log"
 
       - name: Preserve images before validation
@@ -211,7 +218,8 @@ jobs:
             test "$(stat -c %s "$image")" -le "$max_bytes"
             printf 'Validating %s\n' "$image"
             staging_dir/host/bin/mkimage -l "$image" > "$OUTPUT_DIR/$suffix.structure.txt"
-            python3 .github/workflows/scripts/validate-xr30-fit.py "$image"
+            python3 .github/workflows/scripts/validate-xr30-fit.py "$image" \
+              2>&1 | tee "$OUTPUT_DIR/$suffix.validation.log"
             if [ "$suffix" = squashfs-sysupgrade.itb ]; then
               staging_dir/host/bin/fwtool -i "$OUTPUT_DIR/sysupgrade-metadata.json" "$image"
             fi
@@ -257,7 +265,7 @@ jobs:
           for entry in hostapd wpa_supplicant; do
             test "$(readlink "${rootfs[0]}/usr/sbin/$entry")" = wpad
           done
-          for module in usbnet cdc_ether rndis_host ipheth tun vxlan; do
+          for module in xhci-mtk-hcd usbnet cdc_ether rndis_host ipheth tun vxlan; do
             test -n "$(find "${rootfs[0]}/lib/modules" -type f -name "$module.ko*" -print -quit)"
           done
           for executable in usr/sbin/tailscale usr/sbin/tailscaled etc/init.d/tailscale etc/rc.d/S80tailscale \
@@ -314,7 +322,10 @@ jobs:
           tar -czf "$OUTPUT_DIR/matching-packages.tar.gz" \
             bin/packages "$target_dir/packages"
           cat > "$OUTPUT_DIR/XR30-NOTES.txt" <<'EOF'
-          XR30 personal firmware candidate based on OpenWrt 25.12.6.
+          Experimental XR30 eMMC image for USB warm-reboot testing only.
+          The sysupgrade image defers MTK xHCI until normal module loading.
+          USB is unavailable for early boot and extroot. Use independent wired management.
+          Boot timing and modem recovery require hardware verification.
           Runtime model is XR30; board compatibility remains cmcc,rax3000m.
           Existing RAX3000M FIT overlay names and partition handling are retained.
           This build uses the exact triggering repository commit, not the fixed baseline.
@@ -361,7 +372,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: xr30-25.12.6-development-${{ github.run_number }}-${{ github.run_attempt }}
+          name: xr30-25.12.6-experiment-late-xhci-${{ github.run_number }}-${{ github.run_attempt }}
           path: ${{ env.OUTPUT_DIR }}/
           if-no-files-found: warn
           retention-days: 14

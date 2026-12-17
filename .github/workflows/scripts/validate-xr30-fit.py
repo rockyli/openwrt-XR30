@@ -34,6 +34,35 @@ def extract(fit, node, dest):
     dest.write_bytes(data)
 
 
+def check_late_xhci(fit, directory):
+    """Check the embedded sysupgrade filesystem, not the unpacked package tree."""
+    image = directory / "root.squashfs"
+    root = directory / "root"
+    extract(fit, "/images/rootfs-1", image)
+    subprocess.run([
+        "staging_dir/host/bin/unsquashfs4", "-no-progress", "-d", str(root),
+        str(image), "etc/modules-boot.d", "etc/modules.d",
+    ], check=True)
+    check_module_lists(root)
+    print(f"{fit.name}: MTK xHCI deferred to regular module loading")
+
+
+def check_module_lists(root):
+    early = root / "etc/modules-boot.d"
+    regular = root / "etc/modules.d"
+    name = "54-usb-xhci-mtk"
+    if (early / name).is_symlink() or (early / name).exists():
+        raise ValueError("MTK xHCI is still scheduled for early boot")
+    for entry, expected in ((regular / name, "xhci-mtk-hcd"),
+                            (early / "54-usb-xhci-hcd", "xhci-hcd"),
+                            (regular / "usb-net-rndis", "rndis_host")):
+        if entry.read_text().split() != [expected]:
+            raise ValueError(f"Unexpected module list: {entry}")
+    for entry in early.iterdir():
+        if "xhci_mtk_hcd" in entry.read_text().replace("-", "_"):
+            raise ValueError(f"Alternate early MTK xHCI entry: {entry.name}")
+
+
 def check_leds(tree):
     nodes = subprocess.check_output(
         ["fdtget", "-l", str(tree), "/gpio-leds"], text=True
@@ -81,6 +110,8 @@ def check(fit):
                 raise ValueError("RAX3000M runtime compatibility changed")
             check_leds(tree)
         prop(merged, "/chosen", "rootdisk", "x")
+        if fit.name.endswith("-squashfs-sysupgrade.itb"):
+            check_late_xhci(fit, pathlib.Path(temp))
     print(f"{fit.name}: XR30 model, red/white LEDs and existing eMMC FIT selection verified")
 
 
