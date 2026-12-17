@@ -73,6 +73,7 @@ jobs:
         run: |
           python3 .github/workflows/scripts/test-xr30-image-recipes.py
           python3 .github/workflows/scripts/test-xr30-official-abi.py
+          python3 .github/workflows/scripts/test-xr30-wireless-image.py
           python3 .github/workflows/scripts/test-xr30-https.py
           sh -n tests/xr30/check-management-https.sh
 
@@ -238,6 +239,9 @@ jobs:
           python3 .github/workflows/scripts/check-xr30-https-image.py \
             --rootfs "${rootfs[0]}" --manifest "$OUTPUT_DIR/xr30-installed-packages.manifest" \
             2>&1 | tee "$OUTPUT_DIR/https-image-check.log"
+          python3 .github/workflows/scripts/check-xr30-wireless-image.py \
+            --rootfs "${rootfs[0]}" --manifest "$OUTPUT_DIR/xr30-installed-packages.manifest" \
+            2>&1 | tee "$OUTPUT_DIR/wireless-image-check.log"
           for pkg in xr30-ml307r kmod-usb-net kmod-usb-net-cdc-ether kmod-usb-net-rndis \
                      kmod-usb-net-ipheth usbmuxd libimobiledevice-utils odhcp6c odhcpd-ipv6only \
                      vxlan kmod-vxlan luci-proto-vxlan ip-bridge \
@@ -348,7 +352,7 @@ jobs:
           EOF
           cd "$OUTPUT_DIR"
           sha256sum ./*.itb matching-packages.tar.gz > SHA256SUMS
-          printf 'FIT, kernel ABI, module feed, HTTPS image and signed APK dependency checks passed. Hardware testing remains required; see HTTPS_HARDWARE_PENDING.txt.\n' > VALIDATION_OK.txt
+          printf 'FIT, kernel ABI, module feed, wireless drivers, HTTPS image and signed APK dependency checks passed. Hardware testing remains required; see HTTPS_HARDWARE_PENDING.txt.\n' > VALIDATION_OK.txt
           rm VALIDATION_PENDING.txt
           printf '## XR30 development build completed\n\n' >> "$GITHUB_STEP_SUMMARY"
           printf 'Source: `%s`\n\nDownload the artifact below; hardware testing is still required.\n' "$SOURCE_COMMIT" >> "$GITHUB_STEP_SUMMARY"

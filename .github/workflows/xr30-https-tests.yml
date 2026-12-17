@@ -5,6 +5,7 @@ on:
     branches: [xr30-25.12]
     paths:
       - 'config/xr30.config'
+      - 'target/linux/mediatek/image/filogic.mk'
       - 'package/network/services/uhttpd/**'
       - 'package/base-files/files/sbin/sysupgrade'
       - 'tests/xr30/**'
@@ -28,5 +29,6 @@ jobs:
         run: |
           python3 .github/workflows/scripts/test-xr30-image-recipes.py
           python3 .github/workflows/scripts/test-xr30-official-abi.py
+          python3 .github/workflows/scripts/test-xr30-wireless-image.py
           python3 .github/workflows/scripts/test-xr30-https.py
           sh -n tests/xr30/check-management-https.sh
