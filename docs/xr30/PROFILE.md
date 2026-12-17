@@ -285,12 +285,20 @@ definition is unchanged. It is not presented as a working WPS button.
 
 ## Validation status and remaining work
 
+The [development build #22 matrix](TEST-MATRIX.md) records two settings-preserving
+upgrades and limited SAE mesh and roaming tests. See [release criteria](RELEASE.md)
+for the remaining work. The development workflow now also checks mt76 package
+names and module files in the device rootfs. This check cannot determine which
+driver is loaded or establish the security of a running device.
+
+### Historical checks on early images
+
 Before this change, the user reports normal WAN/LAN and dual-band Wi-Fi on the
 official RAX3000M image. LED electrical behavior and RESET events are confirmed
 as described above. Candidate `59746ec748a5` has now booted on the DDR4/eMMC
 device and reported model `XR30` with board compatibility `cmcc,rax3000m`.
 Boot/status indication in the updated XR30 image, actual
-factory reset, and Mesh behavior remain unverified. These results do not
+factory reset, and Mesh behavior were unverified on that early candidate. These results do not
 establish that subsequent XR30 builds work or that application installation
 has been validated after the kernel module change.
 

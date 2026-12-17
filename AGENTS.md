@@ -25,5 +25,7 @@
 
 - Do not claim hardware validation based only on a successful build.
 - Preserve upstream licenses and authorship.
+- Check upstream code and discussion before generalizing a change. Separate device policy, reusable code and bug fixes. Follow the target project's current attribution and AI disclosure requirements.
+- Record tested scope, failures and missing evidence in [the hardware matrix](docs/xr30/TEST-MATRIX.md). Review [release criteria](docs/xr30/RELEASE.md) before promoting an image.
 - Record exact OpenWrt and feed revisions, configuration and image hashes for each release.
 - No automatic firmware release or device flashing from upstream synchronization jobs.

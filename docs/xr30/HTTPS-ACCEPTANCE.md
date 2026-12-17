@@ -1,6 +1,7 @@
 # XR30 HTTPS release acceptance
 
-Status for this change: **hardware testing pending**. Local regression tests and
+Status: **full hardware matrix pending**. [Build #22](TEST-MATRIX.md) has partial
+settings-preserving upgrade results. Local regression tests and
 CI image checks are not evidence of a completed flash, boot or upgrade test.
 Do not mark a release accepted solely because `uhttpd status` says running or
 `VALIDATION_OK.txt` exists. Retain this completed matrix with each release's
@@ -39,11 +40,15 @@ original bootloader/GPT migration installer for normal sysupgrade testing.
 Use an exact candidate image, verify SHA256 and run `sysupgrade -T` before each
 upgrade. The following operations are manual; no test script flashes a device.
 
+The official source below means official OpenWrt on an already verified
+OpenWrt bootloader and partition layout. Never use this upgrade matrix to
+flash a device running vendor stock firmware.
+
 | Source → candidate | Keep settings | Expected credentials | Result |
 | --- | --- | --- | --- |
 | Clean install directly into candidate, without official-system initialization | No | New unique pair generated at first normal boot | PENDING |
-| Official firmware → candidate | Yes | Existing pair retained if included in source backup list | PENDING |
-| Official firmware → candidate | No | New pair generated | PENDING |
+| Official OpenWrt → candidate | Yes | Existing pair retained if included in source backup list | PENDING |
+| Official OpenWrt → candidate | No | New pair generated | PENDING |
 | Previous XR30 firmware → candidate | Yes | Existing pair retained if included in source backup list | PENDING |
 | Previous XR30 firmware → candidate | No | New pair generated | PENDING |
 | Fixed candidate → subsequent fixed build | Yes | Existing pair retained by native keep list | PENDING |
