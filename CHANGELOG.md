@@ -4,6 +4,7 @@
 
 ## 未发布
 
+- 同步 [OpenWrt 25.12.7](https://lists.openwrt.org/pipermail/openwrt-announce/2026-December/000092.html) 的安全修复和 Filogic 软件源。保留 XR30 的 HTTPS 凭据备份规则，更新 `uhttpd` 和 `wifi-scripts` 定制包修订号，CI 增加版本一致性检查。
 - 补充设备识别、升级与反馈指南，统一发布清单和按场景验收的格式。
 - 开发流水线增加目标 rootfs 的 mt76 包与模块名核对，并补充设备镜像配方变化时的 PR 回归检查。尚待下一次完整构建验证。
 

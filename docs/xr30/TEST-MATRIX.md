@@ -16,11 +16,18 @@
 | 外部用户验证通过 | 独立用户提供可追溯、已脱敏的版本、硬件、条件及复测结果 |
 | 尚未验证 | 缺少对应证据，列出待补条件或阻塞因素 |
 
+## OpenWrt 25.12.7 集成准备
+
+2026-12-23 在 `7fb54cbe` 核对[官方基线](../../config/xr30-official/lock.json)。镜像配方、ABI、无线镜像和 HTTPS 共 17 项离线测试通过，包含模拟输入。完整固件构建、实际内核 ABI、两份 FIT 镜像和实机验收均待验证。
+
+- 全新安装检查原生 HTTPS 签发与 LuCI 登录。保留配置升级核对证书指纹和 Tailscale 节点身份。
+- 复测 USB 蜂窝、冷启动与软重启、有线管理和双 AP 漫游。以下 #22 结论仅适用于原镜像。
+
 ## 开发构建 #22
 
 以下为维护者对 2026-12-12 双机测试的脱敏摘要。实机行共用下列批次信息。构建记录可核对 CI 范围，设备观测由维护者记录，未收到本批次的独立外部验证。**#22 仍是开发构建，HTTPS 发布验收未完成。**
 
-- OpenWrt `25.12.6-XR30`，内核 `6.12.112`，目标 `mediatek/filogic`、`cmcc_xr30`。[上游基线](../../config/xr30-official/lock.json)为 `64900e756efa667774214f9c6b17c113222e01f7`。
+- OpenWrt `25.12.6-XR30`，内核 `6.12.112`，目标 `mediatek/filogic`、`cmcc_xr30`。[该次构建的上游基线](https://github.com/rockyli/openwrt-XR30/blob/38ebb56410ffe08bf989666ac7bc3e507f11cef5/config/xr30-official/lock.json)为 `64900e756efa667774214f9c6b17c113222e01f7`。
 - 从 [#21 · 846b3f5](https://github.com/rockyli/openwrt-XR30/commit/846b3f54743e6a1907ce4c3a50607caf57313320) 保留配置升级到 [#22 · 38ebb56](https://github.com/rockyli/openwrt-XR30/commit/38ebb56410ffe08bf989666ac7bc3e507f11cef5)，[Actions run 48915333580](https://github.com/rockyli/openwrt-XR30/actions/runs/48915333580)。
 - 实测镜像 `openwrt-25.12.6-xr30-mediatek-filogic-cmcc_xr30-squashfs-sysupgrade.itb`，SHA256 为 `e89e121db6263fc9a8a8c8e84752a7cbd0b2cd8b4aa314509243b7513ddd2a9b`。
 - 两台 XR30 eMMC，兼容标识 `cmcc,rax3000m`。上游仅用 USB 蜂窝，下游经有线 WAN 接入上游。保留原 5 GHz AP，临时无线测试使用 2.4 GHz。该标识无法单独确定存储类型，结果不外推到 NAND 或其他 RAX3000M 变体。

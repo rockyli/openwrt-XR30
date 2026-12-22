@@ -4,7 +4,9 @@
 
 This independently maintained OpenWrt derivative targets the **DDR4/eMMC** XR30. It brings USB tethering, remote management and multi-AP networking tools together in a device-specific build.
 
-**In development · OpenWrt 25.12.6 · `xr30-25.12`**
+**In development · Targeting OpenWrt 25.12.7 · `xr30-25.12`**
+
+[OpenWrt 25.12.7](https://lists.openwrt.org/pipermail/openwrt-announce/2026-December/000092.html) includes a critical uhttpd security fix. Restrict access to the web interface on older builds to trusted devices. See the [test matrix](docs/xr30/TEST-MATRIX.md) for validation status.
 
 The maintainer tested settings-preserving upgrades from #21 to [development build #22](https://github.com/rockyli/openwrt-XR30/actions/runs/48915333580) on two devices. Clean installation, full recovery and some USB scenarios still need testing. No stable release is available.
 

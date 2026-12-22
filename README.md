@@ -4,7 +4,9 @@
 
 个人维护的 OpenWrt 衍生固件，面向使用 **DDR4 和 eMMC** 的 XR30。适合需要在有线和 USB 蜂窝之间切换、通过 Tailscale 管理设备，或用两台 AP 做网络实验的用户。
 
-**开发中 · OpenWrt 25.12.6 · `xr30-25.12`**
+**开发中 · 目标基线 OpenWrt 25.12.7 · `xr30-25.12`**
+
+[OpenWrt 25.12.7 公告](https://lists.openwrt.org/pipermail/openwrt-announce/2026-December/000092.html)列出了 uhttpd 的严重安全修复。运行旧版的设备应限制管理页面仅对可信终端开放。新基线的验收进度见[测试矩阵](docs/xr30/TEST-MATRIX.md)。
 
 [开发构建 #22](https://github.com/rockyli/openwrt-XR30/actions/runs/48915333580) 有两台设备从 #21 保留配置升级的记录。全新安装、完整恢复和部分 USB 场景仍待验收。当前没有稳定版。
 

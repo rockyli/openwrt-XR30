@@ -152,6 +152,10 @@ XR30 工作流现已在进入 `world` 前核对源码提交和打包所需的工
 
 ## 上游正式版本检查记录
 
+2026-12-23 在独立集成分支合并 [v25.12.7](https://git.openwrt.org/openwrt/openwrt/tag/?h=v25.12.7)（`9b2171e9c4934faed2e074f9075c26686b55b505`）。
+核对 [Filogic 发布目录](https://downloads.openwrt.org/releases/25.12.7/targets/mediatek/filogic/) 的签名校验清单，更新配置、feeds、版本和内核锁。
+目标内核为 `6.12.122`，ABI 为 `d8fec27422a1f85c9ef6749beff86102`。下一步见[测试矩阵](TEST-MATRIX.md)。
+
 2026-12-17 核对 [OpenWrt 源码标签](https://github.com/openwrt/openwrt/tags)，25.12 系列可见的最高正式标签仍为 `v25.12.6`，未更改集成基线。
 
 2026-09-29：核对 [官方发布目录](https://downloads.openwrt.org/releases/)

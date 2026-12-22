@@ -9,8 +9,8 @@ runtime model while retaining RAX3000M compatibility. This remains an independen
 The [#22 results](TEST-MATRIX.md) cover selected hardware scenarios on two
 eMMC devices. Full release acceptance is pending.
 
-The current integration baseline is `v25.12.6`
-(`64900e756efa667774214f9c6b17c113222e01f7`). The official build metadata and
+The current integration baseline is `v25.12.7`
+(`9b2171e9c4934faed2e074f9075c26686b55b505`). The official build metadata and
 kernel module ABI are pinned in `config/xr30-official/lock.json`. The existing
 HTTPS initialization and certificate-preservation fixes are retained. Automatic
 eMMC data-partition initialization remains a TODO, not an enabled feature.
