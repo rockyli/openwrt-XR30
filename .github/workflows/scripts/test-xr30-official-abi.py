@@ -23,6 +23,16 @@ class OfficialABI(unittest.TestCase):
         self.lock = abi.baseline()
         self.kernel = self.lock["kernel"]
 
+    def test_release_metadata_matches_source_and_seed(self):
+        release = self.lock["release"]
+        repo = f"https://downloads.openwrt.org/releases/{release}"
+        self.assertEqual(self.lock["base_url"], f"{repo}/targets/{self.lock['target']}")
+        self.assertEqual(self.lock["source_date_epoch"], int((abi.ROOT / "version.date").read_text()))
+        self.assertEqual((abi.ROOT / "version").read_bytes(), (abi.OFFICIAL / "version.buildinfo").read_bytes())
+        seed = abi.seed_values()
+        self.assertEqual(seed["CONFIG_VERSION_NUMBER"], f'"{release}-XR30"')
+        self.assertEqual(seed["CONFIG_VERSION_REPO"], f'"{repo}"')
+
     def test_seed_preserves_kernel_defaults_and_limits_images(self):
         path = self.root / "config"
         abi.write_seed(path)

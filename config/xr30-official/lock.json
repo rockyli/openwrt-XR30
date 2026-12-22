@@ -1,19 +1,19 @@
 {
-  "release": "25.12.6",
+  "release": "25.12.7",
   "target": "mediatek/filogic",
   "arch": "aarch64_cortex-a53",
-  "source_commit": "64900e756efa667774214f9c6b17c113222e01f7",
-  "source_date_epoch": 1792273538,
-  "base_url": "https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic",
+  "source_commit": "9b2171e9c4934faed2e074f9075c26686b55b505",
+  "source_date_epoch": 1797698925,
+  "base_url": "https://downloads.openwrt.org/releases/25.12.7/targets/mediatek/filogic",
   "kernel": {
     "release": "1",
-    "vermagic": "f0a7348f9cb959e1bf4d0447669b031e",
-    "version": "6.12.112"
+    "vermagic": "d8fec27422a1f85c9ef6749beff86102",
+    "version": "6.12.122"
   },
   "sha256": {
-    "config.buildinfo": "bb656ba8f55bcf3337e51bb5bf67d737e193405bf6dbe45ec8142babac2f2ec3",
-    "feeds.buildinfo": "037f68494e8cf059f7cb49dbce7e0f73a3da4db1e73b2b8b7477ff2d2676f40b",
-    "version.buildinfo": "47cc6a2e45cd952f6b4d5edaf3ba2259a038a8f7f834b37edcdac78f97078c9c",
-    "profiles.json": "7777650dad424408da530c4702fd23e53fee8c24f5d95dbd2e1ba0d443b88724"
+    "config.buildinfo": "3ab7e73785f2f4e03ab58a94e411a3fd7a4e1f0cb23e543903bdb046d5cd8c69",
+    "feeds.buildinfo": "4b47151d04dfea98dcd5419f23804d686f2a4c2ed25983df9d736e50ebc97e77",
+    "version.buildinfo": "2a5c8e480cdc801305976cc40d52bbd8a81d341445c84030c6473accdb3b6949",
+    "profiles.json": "976dec87cf4324356f4351a4cff37b1f7dde6055e4506c4234ee7cab0df8d1cd"
   }
 }
