@@ -1,0 +1,58 @@
+name: XR30 - Resolve tool build baseline
+
+on:
+  workflow_call:
+    inputs:
+      targets:
+        type: boolean
+        default: false
+    outputs:
+      image:
+        value: ${{ jobs.resolve.outputs.image }}
+      matrix:
+        value: ${{ jobs.resolve.outputs.matrix }}
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      image: ${{ steps.tools.outputs.image }}
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify release snapshots, source version and XR30 seed
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -B .github/workflows/scripts/test-xr30-official-abi.py
+          python3 -B .github/workflows/scripts/test-xr30-tool-ci.py
+      - name: Resolve the series image once for all jobs
+        id: tools
+        run: |
+          set -euo pipefail
+          release=$(jq -er .release config/xr30-official/lock.json)
+          tag=$(python3 .github/workflows/scripts/xr30-tool-ci.py image)
+          echo "OpenWrt $release at $GITHUB_SHA uses $tag"
+          manifest=$(docker buildx imagetools inspect "$tag")
+          digest=$(awk '$1 == "Digest:" {print $2; exit}' <<< "$manifest")
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::No usable image digest for $tag"
+            exit 1
+          fi
+          echo "image=ghcr.io/openwrt/tools@$digest" >> "$GITHUB_OUTPUT"
+          echo "OpenWrt $release · $GITHUB_SHA · $tag · $digest" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Select OpenWrt toolchain targets
+        if: inputs.targets
+        id: targets
+        run: |
+          set -euo pipefail
+          mkdir -p tmp
+          targets=$(perl scripts/dump-target-info.pl targets | python3 .github/workflows/scripts/xr30-tool-ci.py matrix)
+          echo "matrix=$targets" >> "$GITHUB_OUTPUT"
+          jq -r '"Targets: \(length)"' <<< "$targets" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -49,6 +49,18 @@ The inherited generic package and kernel workflows skip pushes to
 `xr30-25.12`; their pull-request checks and other branch rules are unchanged.
 The dedicated XR30 workflow still requires a CI tag or manual dispatch.
 
+The automatic host tools and toolchain checks also run when the official
+release lock changes. Both test the triggering commit. The [shared resolver](../../.github/workflows/xr30-tool-baseline.yml)
+checks the lock against the release snapshots and XR30 seed. It selects the
+matching OpenWrt series image (for example, 25.12.7 uses
+`ghcr.io/openwrt/tools:openwrt-25.12`) and records the digest used by that run.
+An invalid release or missing image stops the workflow before the builds start.
+
+Linux checks use these prebuilt tools. The clean Linux and macOS host builds
+compile tools from source. The cross-toolchain matrix takes one subtarget per
+OpenWrt target and requires the locked XR30 platform. These checks do not
+publish images or supply binaries to the dedicated XR30 firmware workflow.
+
 Both XR30 image recipes are reassigned after `DEVICE_DTS` is overridden.
 The inherited RAX3000M recipes use immediate Make assignments, so changing
 `DEVICE_DTS` alone leaves their FIT commands pointing at the RAX3000M DTB.

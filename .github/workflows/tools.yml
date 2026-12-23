@@ -5,14 +5,21 @@ on:
     paths:
       - 'include/**'
       - 'tools/**'
+      - 'config/xr30-official/**'
       - '.github/workflows/tools.yml'
+      - '.github/workflows/xr30-tool-baseline.yml'
+      - '.github/workflows/scripts/xr30-tool-ci.py'
+      - '.github/workflows/scripts/test-xr30-tool-ci.py'
   push:
+    branches-ignore: [master]
     paths:
       - 'include/**'
       - 'tools/**'
+      - 'config/xr30-official/**'
       - '.github/workflows/tools.yml'
-    branches-ignore:
-      - master
+      - '.github/workflows/xr30-tool-baseline.yml'
+      - '.github/workflows/scripts/xr30-tool-ci.py'
+      - '.github/workflows/scripts/test-xr30-tool-ci.py'
 
 permissions:
   contents: read
@@ -22,6 +29,90 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build-tools:
-    name: Build host tools for linux and macos based systems
-    uses: openwrt/actions-shared-workflows/.github/workflows/tools.yml@main
+  baseline:
+    uses: ./.github/workflows/xr30-tool-baseline.yml
+
+  check-linux:
+    needs: baseline
+    timeout-minutes: 90
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ needs.baseline.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: openwrt
+          persist-credentials: false
+      - name: Verify the container and set checkout ownership
+        run: |
+          test -d /prebuilt_tools/staging_dir/host
+          test -d /prebuilt_tools/build_dir/host
+          chown -R buildbot:buildbot openwrt
+      - name: Configure all host tools
+        working-directory: openwrt
+        shell: su buildbot -c "sh -e {0}"
+        run: |
+          mkdir -p staging_dir build_dir
+          ln -s /prebuilt_tools/staging_dir/host staging_dir/host
+          ln -s /prebuilt_tools/build_dir/host build_dir/host
+          ./scripts/ext-tools.sh --refresh
+          printf '%s\n' CONFIG_DEVEL=y CONFIG_AUTOREMOVE=y CONFIG_CCACHE=y CONFIG_BUILD_ALL_HOST_TOOLS=y > .config
+          make defconfig
+      - name: Check downloads and refresh patches
+        working-directory: openwrt
+        shell: su buildbot -c "sh -e {0}"
+        run: |
+          make -j"$(nproc)" tools/zstd/compile tools/quilt/compile BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+          make -j"$(nproc)" tools/download tools/check FIXUP=1 BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+          make -j"$(nproc)" tools/refresh BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+          git diff --exit-code
+      - name: Upload check logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: linux-check-logs
+          path: openwrt/logs
+
+  # The upstream standalone builder compiles from this checkout in a clean
+  # buildworker container. It does not pick a tools image from the branch.
+  build-linux:
+    needs: check-linux
+    uses: openwrt/actions-shared-workflows/.github/workflows/reusable_build-tools.yml@1c2c7d94c22f74368d678f72696a4d6491cf00c8
+
+  build-macos:
+    needs: baseline
+    runs-on: macos-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: openwrt
+          persist-credentials: false
+      - name: Prepare case-sensitive build volume
+        run: |
+          hdiutil create -size 20g -type SPARSE -fs "Case-sensitive HFS+" -volname OpenWrt "$RUNNER_TEMP/build.sparseimage"
+          hdiutil attach "$RUNNER_TEMP/build.sparseimage"
+          mv openwrt /Volumes/OpenWrt/
+      - name: Install build prerequisites
+        run: |
+          brew install python@3.13 automake coreutils diffutils findutils gawk git-extras \
+            gnu-getopt gnu-sed grep gpatch make python-setuptools swig
+          echo "$(brew --prefix coreutils)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix gnu-getopt)/bin" >> "$GITHUB_PATH"
+          for tool in findutils make; do
+            echo "$(brew --prefix "$tool")/libexec/gnubin" >> "$GITHUB_PATH"
+          done
+      - name: Build host tools from the checked-out source
+        working-directory: /Volumes/OpenWrt/openwrt
+        run: |
+          gmake defconfig
+          gmake -j"$(sysctl -n hw.ncpu)" tools/install BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+      - name: Upload macOS build logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: macos-logs
+          path: /Volumes/OpenWrt/openwrt/logs

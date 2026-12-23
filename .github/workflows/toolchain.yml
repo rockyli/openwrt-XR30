@@ -3,14 +3,21 @@ name: Build Toolchains
 on:
   pull_request:
     paths:
-      - '.github/workflows/toolchain.yml'
       - 'toolchain/**'
+      - 'config/xr30-official/**'
+      - '.github/workflows/toolchain.yml'
+      - '.github/workflows/xr30-tool-baseline.yml'
+      - '.github/workflows/scripts/xr30-tool-ci.py'
+      - '.github/workflows/scripts/test-xr30-tool-ci.py'
   push:
+    branches-ignore: [master]
     paths:
-      - '.github/workflows/toolchain.yml'
       - 'toolchain/**'
-    branches-ignore:
-      - master
+      - 'config/xr30-official/**'
+      - '.github/workflows/toolchain.yml'
+      - '.github/workflows/xr30-tool-baseline.yml'
+      - '.github/workflows/scripts/xr30-tool-ci.py'
+      - '.github/workflows/scripts/test-xr30-tool-ci.py'
 
 permissions:
   contents: read
@@ -20,10 +27,72 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build-toolchains:
-    name: Build Toolchains for each target
+  baseline:
+    uses: ./.github/workflows/xr30-tool-baseline.yml
+    with:
+      targets: true
+
+  build:
+    name: Toolchain ${{ matrix.target }}/${{ matrix.subtarget }}
+    needs: baseline
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.baseline.outputs.matrix) }}
+    env:
+      CI_TARGET: ${{ matrix.target }}
+      CI_SUBTARGET: ${{ matrix.subtarget }}
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: read
-      actions: write
-    uses: openwrt/actions-shared-workflows/.github/workflows/toolchain.yml@main
+    container:
+      image: ${{ needs.baseline.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: openwrt
+          persist-credentials: false
+      - name: Verify the container and set checkout ownership
+        run: |
+          test -d /prebuilt_tools/staging_dir/host
+          test -d /prebuilt_tools/build_dir/host
+          chown -R buildbot:buildbot openwrt
+      - name: Configure target
+        working-directory: openwrt
+        shell: su buildbot -c "sh -e {0}"
+        run: |
+          mkdir -p staging_dir build_dir
+          ln -s /prebuilt_tools/staging_dir/host staging_dir/host
+          ln -s /prebuilt_tools/build_dir/host build_dir/host
+          ./scripts/ext-tools.sh --refresh
+          board=$(printf '%s' "$CI_TARGET" | tr '.-' '__')
+          sub=$(printf '%s' "$CI_SUBTARGET" | tr '.-' '__')
+          printf '%s\n' CONFIG_DEVEL=y CONFIG_AUTOREMOVE=y CONFIG_KERNEL_WERROR=y \
+            "CONFIG_TARGET_${board}=y" "CONFIG_TARGET_${board}_${sub}=y" > .config
+          make defconfig
+          # Boards without subtargets report "generic" without a *_generic symbol.
+          grep -Fx "CONFIG_TARGET_BOARD=\"$CI_TARGET\"" .config
+          grep -Fx "CONFIG_TARGET_SUBTARGET=\"$CI_SUBTARGET\"" .config
+      - name: Check toolchain downloads
+        working-directory: openwrt
+        shell: su buildbot -c "sh -e {0}"
+        run: |
+          make -j"$(nproc)" tools/tar/compile BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+          make -j"$(nproc)" toolchain/download toolchain/check FIXUP=1 BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+          git diff --exit-code
+      - name: Build tools
+        working-directory: openwrt
+        shell: su buildbot -c "sh -e {0}"
+        run: make -j"$(nproc)" tools/install BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+      - name: Build toolchain
+        working-directory: openwrt
+        shell: su buildbot -c "sh -e {0}"
+        run: make -j"$(nproc)" toolchain/install BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+      - name: Upload target logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.target }}-${{ matrix.subtarget }}-logs
+          path: openwrt/logs
