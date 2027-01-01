@@ -76,6 +76,12 @@ jobs:
           python3 .github/workflows/scripts/test-xr30-wireless-image.py
           python3 .github/workflows/scripts/test-xr30-https.py
           sh -n tests/xr30/check-management-https.sh
+          sh -n tests/xr30/check-upgrade.sh
+          sh -n package/utils/xr30-diagnostics/files/restore-event
+          sh -n package/utils/xr30-diagnostics/files/restore-report
+          python3 tests/xr30/test-upgrade-archive.py
+          python3 tests/xr30/test-upgrade.py
+          python3 tests/xr30/test-restore.py
 
       - name: Install pinned feeds
         shell: bash
@@ -242,7 +248,7 @@ jobs:
           python3 .github/workflows/scripts/check-xr30-wireless-image.py \
             --rootfs "${rootfs[0]}" --manifest "$OUTPUT_DIR/xr30-installed-packages.manifest" \
             2>&1 | tee "$OUTPUT_DIR/wireless-image-check.log"
-          for pkg in xr30-ml307r kmod-usb-net kmod-usb-net-cdc-ether kmod-usb-net-rndis \
+          for pkg in xr30-diagnostics xr30-ml307r kmod-usb-net kmod-usb-net-cdc-ether kmod-usb-net-rndis \
                      kmod-usb-net-ipheth usbmuxd libimobiledevice-utils odhcp6c odhcpd-ipv6only \
                      vxlan kmod-vxlan luci-proto-vxlan ip-bridge \
                      firewall4 ucode-mod-uci ucode-mod-ubus ucode-mod-fs wifi-scripts; do
@@ -292,7 +298,18 @@ jobs:
           cmp package/network/ipv6/odhcp6c/files/dhcpv6.sh "${rootfs[0]}/lib/netifd/proto/dhcpv6.sh"
           cmp package/network/ipv6/odhcp6c/files/dhcpv6.script "${rootfs[0]}/lib/netifd/dhcpv6.script"
           cmp package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc "${rootfs[0]}/lib/wifi/mac80211.uc"
-          cp tests/xr30/check-management-https.sh docs/xr30/HTTPS-ACCEPTANCE.md "$OUTPUT_DIR/"
+          check_diag() {
+            test -x "${rootfs[0]}/$2"
+            cmp "$1" "${rootfs[0]}/$2"
+          }
+          check_diag tests/xr30/check-upgrade.sh usr/sbin/xr30-check-upgrade
+          check_diag tests/xr30/check-management-https.sh usr/sbin/xr30-check-management
+          check_diag package/utils/xr30-diagnostics/files/restore-event usr/libexec/xr30-restore-event
+          check_diag package/utils/xr30-diagnostics/files/restore-report usr/sbin/xr30-restore-report
+          grep -Fq 'xr30_restore_event preinit' "${rootfs[0]}/lib/preinit/80_mount_root"
+          grep -Fq 'xr30-restore-event' "${rootfs[0]}/etc/init.d/done"
+          cp tests/xr30/check-management-https.sh tests/xr30/check-upgrade.sh tests/xr30/check-upgrade-archive.py \
+            docs/xr30/HTTPS-ACCEPTANCE.md docs/xr30/UPGRADE-DIAGNOSTICS.md "$OUTPUT_DIR/"
           printf 'PENDING: complete HTTPS-ACCEPTANCE.md on hardware before publishing a release.\n' > "$OUTPUT_DIR/HTTPS_HARDWARE_PENDING.txt"
           python3 .github/workflows/scripts/xr30-official-abi.py kernel --output "$OUTPUT_DIR"
           python3 .github/workflows/scripts/xr30-official-abi.py image --output "$OUTPUT_DIR"
@@ -321,6 +338,7 @@ jobs:
           LuCI and a 448 MiB production partition setting are selected.
           HTTPS dependencies and native certificate defaults passed device-rootfs checks.
           Native uhttpd generates per-device certificates; firmware includes no certificate/private key.
+          Follow UPGRADE-DIAGNOSTICS.md for the old-system preflight and collect xr30-restore-report before reboot.
           Run check-management-https.sh and complete HTTPS-ACCEPTANCE.md before release.
           Upgrade from older images: verify sysupgrade -l includes the certificate and key before flashing.
           Kernel configuration is derived from the pinned official release; ABI and kmod feed checks passed.

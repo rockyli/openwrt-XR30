@@ -8,6 +8,9 @@ on:
       - 'target/linux/mediatek/image/filogic.mk'
       - 'package/network/services/uhttpd/**'
       - 'package/base-files/files/sbin/sysupgrade'
+      - 'package/base-files/files/lib/preinit/80_mount_root'
+      - 'package/base-files/files/etc/init.d/done'
+      - 'package/utils/xr30-diagnostics/**'
       - 'tests/xr30/**'
       - '.github/workflows/scripts/*xr30*'
       - '.github/workflows/xr30-https-tests.yml'
@@ -32,3 +35,9 @@ jobs:
           python3 .github/workflows/scripts/test-xr30-wireless-image.py
           python3 .github/workflows/scripts/test-xr30-https.py
           sh -n tests/xr30/check-management-https.sh
+          sh -n tests/xr30/check-upgrade.sh
+          sh -n package/utils/xr30-diagnostics/files/restore-event
+          sh -n package/utils/xr30-diagnostics/files/restore-report
+          python3 tests/xr30/test-upgrade-archive.py
+          python3 tests/xr30/test-upgrade.py
+          python3 tests/xr30/test-restore.py
