@@ -189,6 +189,96 @@ esac
         (self.root / "bin/curl").unlink()
         self.assertIn("TEST_DEPENDENCY_CURL_MISSING", run().stdout)
 
+    def check_runtime(self, script, *args, **extra):
+        env = dict(os.environ, TEST_ROOT=str(self.root), PATH=str(self.root / "bin"), **extra)
+        return subprocess.run(["/bin/sh", str(script), *args], env=env, text=True, capture_output=True)
+
+    def test_runtime_basic_full_and_unobserved(self):
+        script = self.runtime_fixture()
+        def run(*args):
+            return self.check_runtime(script, *args)
+        private_url = "https://test.invalid/"
+        for args in (("--basic", private_url), ("http://test.invalid/",), ("--expect-node-file",)):
+            self.assertEqual(run(*args).returncode, 2)
+        basic = run("--basic")
+        self.assertEqual(basic.returncode, 0, basic.stdout + basic.stderr)
+        self.assertIn("MANAGEMENT_HTTPS_BASIC_OK", basic.stdout)
+        self.assertIn("SKIP HTTPS_RESPONSE_BASIC_MODE", basic.stdout)
+        self.assertFalse((self.root / "curl.calls").exists())
+        full = run("--full", private_url)
+        self.assertEqual(full.returncode, 0, full.stdout)
+        self.assertIn("probe=1", full.stdout)
+        self.assertNotIn(private_url, full.stdout + full.stderr)
+        (self.root / "bin/curl").unlink()
+        self.assertEqual(run("--basic").returncode, 0)
+        missing = run()
+        self.assertEqual(missing.returncode, 3)
+        self.assertIn("PASS HTTPS443_IPV4_LISTENING", missing.stdout)
+        self.assertIn("SKIP TEST_DEPENDENCY_CURL_MISSING", missing.stdout)
+        self.assertIn("MANAGEMENT_HTTPS_INCOMPLETE", missing.stdout)
+        self.assertNotIn("FAIL", missing.stdout)
+        self.assertNotIn("MANAGEMENT_HTTPS_OK", missing.stdout)
+        (self.root / "proc/net/tcp6").unlink()
+        self.assertEqual(run("--basic").returncode, 3)
+        self.write("etc/uhttpd.crt", "")
+        result = run()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL CERT_MISSING_OR_EMPTY", result.stdout)
+        self.assertIn("SKIP TEST_DEPENDENCY_CURL_MISSING", result.stdout)
+
+    def test_optional_ssh_and_node_identity(self):
+        script = self.runtime_fixture()
+        (self.root / "bin/curl").unlink()
+        def run(*args, **extra):
+            result = self.check_runtime(script, "--basic", *args, **extra)
+            self.assertNotIn("fixture-private", result.stdout + result.stderr)
+            return result
+        self.assertEqual(run("--ssh").returncode, 1)
+        with (self.root / "proc/net/tcp").open("a") as table:
+            table.write(" 2: 00000000:0016 00000000:0000 0A\n")
+        self.assertEqual(run("--ssh").returncode, 0)
+        self.assertEqual(run("--tailscale").returncode, 3)
+        self.write("etc/init.d/tailscale", '#!/bin/sh\n[ "$1" = enabled ] && [ -z "$DISABLED" ]\n', True)
+        self.write("bin/tailscale", '''#!/bin/sh
+[ "$*" = "status --json --peers=false" ] || exit 1
+echo fixture-private-status >&2
+echo fixture-private-status
+exit "${STATUS_EXIT:-0}"
+''', True)
+        self.write("bin/jsonfilter", '''#!/bin/sh
+read -r data
+[ "$data" = fixture-private-status ] && [ "$1" = -e ] || exit 1
+case "$2" in
+  '@.BackendState') echo "${BACKEND:-Running}" ;;
+  '@.Self.Online') echo "${ONLINE:-true}" ;;
+  '@.Self.ID') echo "${NODE:-fixture-private-node}" ;;
+esac
+''', True)
+        no_id = run("--tailscale")
+        self.assertEqual(no_id.returncode, 0, no_id.stdout + no_id.stderr)
+        self.assertIn("SKIP TAILSCALE_ID_NOT_REQUESTED", no_id.stdout)
+        self.assertEqual(run("--tailscale", DISABLED="1").returncode, 3)
+        previous = self.root / "fixture-private-baseline"
+        args = ("--expect-node-file", str(previous))
+        self.assertEqual(run(*args).returncode, 3)
+        previous.write_text("fixture-private-node\n")
+        matched = run(*args)
+        self.assertEqual(matched.returncode, 0, matched.stdout + matched.stderr)
+        self.assertIn("PASS TAILSCALE_ID_MATCH", matched.stdout)
+        for field, value, rc, message in (
+            ("NODE", "fixture-private-other", 1, "TAILSCALE_ID_MISMATCH"),
+            ("BACKEND", "NeedsLogin", 1, "TAILSCALE_NOT_RUNNING"),
+            ("ONLINE", "false", 1, "TAILSCALE_OFFLINE"),
+            ("DISABLED", "1", 1, "TAILSCALE_AUTOSTART_DISABLED"),
+            ("BACKEND", "Starting", 3, "TAILSCALE_STATE_UNCONFIRMED"),
+            ("STATUS_EXIT", "1", 3, "TAILSCALE_STATUS_UNAVAILABLE"),
+            ("ONLINE", "unknown", 3, "TAILSCALE_ONLINE_UNCONFIRMED"),
+        ):
+            with self.subTest(field=field, value=value):
+                result = run(*args, **{field: value})
+                self.assertEqual(result.returncode, rc)
+                self.assertIn(message, result.stdout)
+
     def test_native_sysupgrade_keep_list_includes_generated_credentials(self):
         # Execute native backup-list functions against a fixture APK filesystem.
         # The generated credentials are deliberately absent from conffiles_static.

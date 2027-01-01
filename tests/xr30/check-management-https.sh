@@ -1,20 +1,42 @@
 #!/bin/sh
 # Read-only device check. Run after normal boot; no restart or configuration edits.
-# curl is a test dependency, not a new firmware/runtime dependency.
-
+# Never log local node metadata or include it in process arguments.
+set +x
 failed=0
+incomplete=0
+mode=full
+ssh=0
+tailscale=0
+expected_file=
 pass() { printf 'PASS %s\n' "$*"; }
 fail() { printf 'FAIL %s\n' "$*"; failed=1; }
+unknown() { printf 'SKIP %s\n' "$*"; incomplete=1; }
 
-case "${1:-}" in
-	--help)
-		echo "Usage: sh $0 [https://LAN-IP/ [https://TAILNET-IP/]]"
-		echo 'Checks native uhttpd main, default ports 80/443, and optional HTTPS URLs.'
-		exit 0
-		;;
-esac
+usage() {
+	echo "Usage: sh $0 [--basic|--full] [--ssh] [--tailscale] [--expect-node-file FILE] [https://... ...]"
+	echo 'Default full mode requires curl. Basic checks local services and files only.'
+	echo 'Optional SSH checks TCP/22. FILE holds the previous private Self.ID for comparison.'
+}
+
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+		--help) usage; exit 0 ;;
+		--basic) mode=basic ;;
+		--full) mode=full ;;
+		--ssh) ssh=1 ;;
+		--tailscale) tailscale=1 ;;
+		--expect-node-file)
+			case "$2" in ''|--*) usage >&2; exit 2 ;; esac
+			expected_file=$2
+			tailscale=1
+			shift
+			;;
+		*) break ;;
+	esac
+	shift
+done
 for url in "$@"; do
-	case "$url" in https://*) ;; *) echo 'Only https:// URLs are accepted.' >&2; exit 2 ;; esac
+	case "$mode:$url" in full:https://?*) ;; *) usage >&2; exit 2 ;; esac
 done
 
 if /etc/init.d/uhttpd status >/dev/null 2>&1; then
@@ -39,7 +61,7 @@ else
 fi
 
 if ! command -v uci >/dev/null 2>&1; then
-	fail UCI_MISSING
+	unknown UCI_MISSING
 	cert=/etc/uhttpd.crt
 	key=/etc/uhttpd.key
 else
@@ -53,15 +75,15 @@ else
 		fail HTTPS_LISTEN_CONFIG_MISSING
 	fi
 fi
-if [ -s "$cert" ] && [ -r "$cert" ]; then pass CERT_PRESENT; else fail CERT_MISSING_OR_EMPTY; fi
-if [ -s "$key" ] && [ -r "$key" ]; then pass KEY_PRESENT; else fail KEY_MISSING_OR_EMPTY; fi
+if [ -f "$cert" ] && [ -s "$cert" ] && [ -r "$cert" ]; then pass CERT_PRESENT; else fail CERT_MISSING_OR_EMPTY; fi
+if [ -f "$key" ] && [ -s "$key" ] && [ -r "$key" ]; then pass KEY_PRESENT; else fail KEY_MISSING_OR_EMPTY; fi
 
 # /proc avoids requiring ss or kmod-inet-diag just for this check. Match the
 # local port and TCP LISTEN state, not established or remote-port connections.
 check_listener() {
 	local table="$1" port="$2" label="$3"
-	if [ ! -r "$table" ]; then
-		fail "${label}_UNOBSERVABLE"
+	if [ ! -r "$table" ] || ! command -v awk >/dev/null 2>&1; then
+		unknown "${label}_UNOBSERVABLE"
 	elif awk -v port="$port" '
 		$4 == "0A" { split($2, address, ":"); if (toupper(address[2]) == port) found=1 }
 		END { exit !found }
@@ -84,31 +106,104 @@ if uci -q get uhttpd.main.listen_http 2>/dev/null | grep -q '\[::\]:80'; then
 	check_listener /proc/net/tcp6 0050 HTTP80_IPV6
 fi
 
+if [ "$ssh" = 1 ]; then
+	check_listener /proc/net/tcp 0016 SSH22_IPV4
+fi
+
+check_tailscale() {
+	local status backend online node expected
+	if [ ! -x /etc/init.d/tailscale ] || ! command -v tailscale >/dev/null 2>&1; then
+		unknown TAILSCALE_UNAVAILABLE
+		return
+	fi
+	if /etc/init.d/tailscale enabled >/dev/null 2>&1; then
+		pass TAILSCALE_AUTOSTART_ENABLED
+	elif [ -n "$expected_file" ]; then
+		fail TAILSCALE_AUTOSTART_DISABLED
+	else
+		unknown TAILSCALE_AUTOSTART_DISABLED
+		return
+	fi
+	if ! command -v jsonfilter >/dev/null 2>&1 ||
+	   ! status=$(tailscale status --json --peers=false 2>/dev/null); then
+		unknown TAILSCALE_STATUS_UNAVAILABLE
+		return
+	fi
+	backend=$(printf '%s\n' "$status" | jsonfilter -e '@.BackendState' 2>/dev/null)
+	case "$backend" in
+		Running) pass TAILSCALE_RUNNING ;;
+		NeedsLogin|NeedsMachineAuth|Stopped) fail TAILSCALE_NOT_RUNNING; return ;;
+		*) unknown TAILSCALE_STATE_UNCONFIRMED; return ;;
+	esac
+	online=$(printf '%s\n' "$status" | jsonfilter -e '@.Self.Online' 2>/dev/null)
+	case "$online" in
+		true) pass TAILSCALE_ONLINE ;;
+		false) fail TAILSCALE_OFFLINE ;;
+		*) unknown TAILSCALE_ONLINE_UNCONFIRMED ;;
+	esac
+	if [ -z "$expected_file" ]; then
+		echo 'SKIP TAILSCALE_ID_NOT_REQUESTED'
+		return
+	fi
+	node=$(printf '%s\n' "$status" | jsonfilter -e '@.Self.ID' 2>/dev/null)
+	expected=
+	if [ -f "$expected_file" ] && [ -r "$expected_file" ]; then
+		IFS= read -r expected 2>/dev/null < "$expected_file"
+	fi
+	if [ -z "$node" ] || [ -z "$expected" ]; then
+		unknown TAILSCALE_ID_UNCONFIRMED
+	elif [ "$node" = "$expected" ]; then
+		pass TAILSCALE_ID_MATCH
+	else
+		fail TAILSCALE_ID_MISMATCH
+	fi
+}
+if [ "$tailscale" = 1 ]; then
+	check_tailscale
+fi
+
 check_response() {
-	local url="$1" code rc
-	# -q must come first: ignore curlrc. Bypass proxies and allow the device's
-	# self-signed certificate; this probes availability, not CA trust or identity.
-	code=$(curl -q --noproxy '*' -k -sS -I -o /dev/null -w '%{http_code}' \
-		--connect-timeout 5 --max-time 15 "$url")
+	local url="$1" index="$2" code rc
+	# -q must come first. No redirects, proxies or URL expansion. Only report
+	# the probe number because a management URL can contain a private address.
+	code=$(curl -q --noproxy '*' -k --globoff -s -I -o /dev/null -w '%{http_code}' \
+		--connect-timeout 5 --max-time 15 "$url" 2>/dev/null)
 	rc=$?
 	if [ "$rc" -ne 0 ]; then
-		fail "HTTPS_REQUEST_FAILED curl_exit=$rc url=$url"
+		fail "HTTPS_REQUEST_FAILED curl_exit=$rc probe=$index"
 	else
 		case "$code" in
-			2[0-9][0-9]|3[0-9][0-9]) pass "HTTPS_RESPONSE code=$code url=$url" ;;
-			*) fail "HTTPS_RESPONSE_UNEXPECTED code=$code url=$url" ;;
+			2[0-9][0-9]|3[0-9][0-9]) pass "HTTPS_RESPONSE code=$code probe=$index" ;;
+			*) fail "HTTPS_RESPONSE_UNEXPECTED code=$code probe=$index" ;;
 		esac
 	fi
 }
-if command -v curl >/dev/null 2>&1; then
-	check_response https://127.0.0.1/
-	for url in "$@"; do check_response "$url"; done
+
+if [ "$mode" = basic ]; then
+	echo 'SKIP HTTPS_RESPONSE_BASIC_MODE'
+elif command -v curl >/dev/null 2>&1; then
+	check_response https://127.0.0.1/ 0
+	index=0
+	for url in "$@"; do
+		index=$((index + 1))
+		check_response "$url" "$index"
+	done
 else
-	fail TEST_DEPENDENCY_CURL_MISSING
+	unknown TEST_DEPENDENCY_CURL_MISSING
+	echo 'SKIP HTTPS_RESPONSE_UNTESTED'
 fi
+echo 'SKIP EXTERNAL_LOGIN_AND_CERTIFICATE_IDENTITY_REQUIRE_CLIENT'
 
 if [ "$failed" -ne 0 ]; then
 	echo 'MANAGEMENT_HTTPS_FAILED'
 	exit 1
 fi
-echo 'MANAGEMENT_HTTPS_OK (external LAN/Tailnet access still requires client testing)'
+if [ "$incomplete" -ne 0 ]; then
+	echo 'MANAGEMENT_HTTPS_INCOMPLETE'
+	exit 3
+fi
+if [ "$mode" = basic ]; then
+	echo 'MANAGEMENT_HTTPS_BASIC_OK'
+else
+	echo 'MANAGEMENT_HTTPS_OK (external LAN/Tailnet access still requires client testing)'
+fi
