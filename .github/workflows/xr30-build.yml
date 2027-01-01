@@ -82,6 +82,10 @@ jobs:
           python3 tests/xr30/test-upgrade-archive.py
           python3 tests/xr30/test-upgrade.py
           python3 tests/xr30/test-restore.py
+          sh -n package/network/config/xr30-ml307r/files/name-device
+          sh -n package/utils/xr30-diagnostics/files/check-usb
+          python3 -B tests/xr30/test-usb.py
+          python3 -B tests/xr30/test-emmc.py
 
       - name: Install pinned feeds
         shell: bash
@@ -304,12 +308,13 @@ jobs:
           }
           check_diag tests/xr30/check-upgrade.sh usr/sbin/xr30-check-upgrade
           check_diag tests/xr30/check-management-https.sh usr/sbin/xr30-check-management
+          check_diag package/utils/xr30-diagnostics/files/check-usb usr/sbin/xr30-check-usb
           check_diag package/utils/xr30-diagnostics/files/restore-event usr/libexec/xr30-restore-event
           check_diag package/utils/xr30-diagnostics/files/restore-report usr/sbin/xr30-restore-report
           grep -Fq 'xr30_restore_event preinit' "${rootfs[0]}/lib/preinit/80_mount_root"
           grep -Fq 'xr30-restore-event' "${rootfs[0]}/etc/init.d/done"
           cp tests/xr30/check-management-https.sh tests/xr30/check-upgrade.sh tests/xr30/check-upgrade-archive.py \
-            docs/xr30/HTTPS-ACCEPTANCE.md docs/xr30/UPGRADE-DIAGNOSTICS.md "$OUTPUT_DIR/"
+            docs/xr30/HTTPS-ACCEPTANCE.md docs/xr30/UPGRADE-DIAGNOSTICS.md docs/xr30/USB-DIAGNOSTICS.md "$OUTPUT_DIR/"
           printf 'PENDING: complete HTTPS-ACCEPTANCE.md on hardware before publishing a release.\n' > "$OUTPUT_DIR/HTTPS_HARDWARE_PENDING.txt"
           python3 .github/workflows/scripts/xr30-official-abi.py kernel --output "$OUTPUT_DIR"
           python3 .github/workflows/scripts/xr30-official-abi.py image --output "$OUTPUT_DIR"
@@ -355,6 +360,7 @@ jobs:
           For iPhone, enable Personal Hotspot, unlock the phone and trust this router. Check pairing with idevicepair validate.
           Cellular IPv6: cellular6 requests an address and PD. Retained configurations can use an existing DHCPv6 interface.
           Verify router IPv6 and delegated LAN/Wi-Fi connectivity separately for each modem and APN.
+          Run xr30-check-usb for local diagnostics. Only --probe requests external ICMP checks.
           Clean wireless setup: 5 GHz LAN AP, WPA2-PSK/CCMP, CN channel 36 at up to 80 MHz.
           The factory Wi-Fi passphrase is public. Set the country for your location. The 2.4 GHz radio starts disabled.
           Preserving settings during sysupgrade preserves the old LAN/DHCP configuration.
