@@ -86,10 +86,23 @@ jobs:
         working-directory: openwrt
         shell: su buildbot -c "sh -e {0}"
         run: make -j"$(nproc)" tools/install BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+      - name: Relocate GDB host library metadata for this checkout
+        working-directory: openwrt
+        shell: su buildbot -c "sh -e {0}"
+        run: |
+          grep -Fx 'CONFIG_GDB=y' .config
+          python3 -B .github/workflows/scripts/xr30-tool-ci.py relocate
       - name: Build toolchain
         working-directory: openwrt
         shell: su buildbot -c "sh -e {0}"
         run: make -j"$(nproc)" toolchain/install BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+      - name: Verify the linked cross GDB
+        working-directory: openwrt
+        shell: su buildbot -c "sh -e {0}"
+        run: |
+          debugger=$(find staging_dir/toolchain-*/bin -type f -name '*-gdb' -print -quit)
+          test -n "$debugger" && test -x "$debugger"
+          "$debugger" --version
       - name: Upload target logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

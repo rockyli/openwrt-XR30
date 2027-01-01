@@ -61,6 +61,17 @@ compile tools from source. The cross-toolchain matrix takes one subtarget per
 OpenWrt target and requires the locked XR30 platform. These checks do not
 publish images or supply binaries to the dedicated XR30 firmware workflow.
 
+The [Filogic](https://github.com/rockyli/openwrt-XR30/actions/runs/51210222229/job/158174914610)
+and [AT91](https://github.com/rockyli/openwrt-XR30/actions/runs/51210222229/job/158174914544)
+jobs both showed a moved MPFR archive followed by an unresolved GMP path
+from the upstream checkout. Refreshing the host tools stamps leaves those
+absolute libtool paths intact. After `tools/install`, the cross build checks
+the host math archives and [relocates their link metadata](../../.github/workflows/scripts/xr30-tool-ci.py)
+in the disposable container. It preserves the logical checkout path through
+the host directory symlink. The locked platform comes first in the matrix.
+Each target must keep GDB enabled, build the toolchain and run the installed
+cross debugger with `--version`. Track those jobs separately from firmware CI.
+
 Both XR30 image recipes are reassigned after `DEVICE_DTS` is overridden.
 The inherited RAX3000M recipes use immediate Make assignments, so changing
 `DEVICE_DTS` alone leaves their FIT commands pointing at the RAX3000M DTB.
