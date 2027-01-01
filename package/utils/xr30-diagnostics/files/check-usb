@@ -1,0 +1,182 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Read-only diagnostics. Never invoke the matcher's rename mode.
+set +x
+export LC_ALL=C
+matcher=/usr/libexec/xr30-name-ml307r
+usb=/sys/bus/usb/devices
+net=/sys/class/net
+wait_for=0
+probe=0
+usage() {
+	echo 'Usage: xr30-check-usb [--wait 0..30] [--probe]'
+	echo 'Default: local checks only. --probe sends interface-bound ICMP to public IPv4/IPv6 addresses.'
+	exit "$1"
+}
+unknown() { echo "INCOMPLETE $1"; exit 3; }
+fail() { echo "FAIL $1"; exit 1; }
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+		--wait)
+			case "$2" in [0-9]|[12][0-9]|30) wait_for=$2 ;; *) usage 2 ;; esac
+			shift ;;
+		--probe) probe=1 ;;
+		--help) usage 0 ;;
+		*) usage 2 ;;
+	esac
+	shift
+done
+
+[ -x "$matcher" ] && [ -d "$usb" ] && [ -d "$net" ] || unknown USB_SYSFS_OR_MATCHER
+dev=$(uci -q get network.cellular.device 2>/dev/null)
+case "$dev" in cell0|ml307r0) ;; *) unknown CELLULAR_CONFIGURATION ;; esac
+
+# Inspect the current USB tree, including functions that never registered a NIC.
+scan() {
+	local path kind fn nic bound found=0
+	state=NO_SUPPORTED_USB
+	model=none
+	driver=none
+	for path in "$usb"/*; do
+		[ -r "$path/idVendor" ] || continue
+		kind=$("$matcher" --usb-kind "$path" 2>/dev/null) || continue
+		if [ "$driver" = none ] && { [ "$kind" != apple ] || [ "$model" = none ]; }; then
+			model=$kind
+			state=NO_MATCHING_DRIVER
+			[ "$kind" != apple ] || state=APPLE_USB_UNCONFIRMED
+		fi
+		for fn in "$path":*; do
+			[ -d "$fn" ] && "$matcher" --matches-function "$fn" 2>/dev/null || continue
+			bound=$(readlink "$fn/driver") || unknown USB_CHANGED
+			bound=${bound##*/}
+			case "$bound" in cdc_ether|rndis_host|ipheth) ;; *) unknown USB_CHANGED ;; esac
+			if [ "$driver" = none ]; then
+				model=$kind
+				driver=$bound
+				state=NO_NETDEV
+			fi
+			# A CDC control and data pair can share one driver. Count
+			# the registered NICs, not the number of bound functions.
+			for nic in "$fn"/net/*; do
+				[ -d "$nic" ] || continue
+				[ "$found" = 0 ] || unknown MULTIPLE_MATCHING_NETDEVS
+				found=1
+				model=$kind
+				driver=$bound
+				state=NAME_MISMATCH
+				[ "${nic##*/}" != "$dev" ] || state=READY
+			done
+		done
+	done
+	[ "$state" = READY ]
+}
+
+left=$wait_for
+while ! scan; do
+	[ "$left" -gt 0 ] || break
+	sleep 1
+	left=$((left - 1))
+done
+echo "usb=$model driver=$driver expected=$dev state=$state"
+# A previous timeout in this boot's ring buffer can survive a successful replug.
+if dmesg 2>/dev/null | grep -Eq 'rndis_host .*([Ii]nit failed, -110|probe .*error -110)'; then
+	echo 'HISTORY RNDIS_TIMEOUT_SEEN'
+fi
+case "$state" in
+	READY) ;;
+	APPLE_USB_UNCONFIRMED) unknown "$state" ;;
+	NO_MATCHING_DRIVER) [ "$wait_for" = 0 ] || fail DRIVER_WAIT_TIMEOUT; fail "$state" ;;
+	*) fail "$state" ;;
+esac
+
+same_device() {
+	local current
+	read -r current < "$net/$dev/ifindex" && [ "$current" = "$index" ] &&
+		"$matcher" --matches "$net/$dev"
+}
+{ read -r index < "$net/$dev/ifindex" && same_device; } 2>/dev/null || unknown USB_CHANGED
+
+field() { printf '%s\n' "$status" | jsonfilter -e "$1" 2>/dev/null; }
+# Return only the relationship to the selected modem, never an IP or other device name.
+route() {
+	local result family="$1" dest="$2"
+	shift 2
+	result=$(ip "-$family" route get "$dest" "$@" 2>/dev/null) || {
+		echo unavailable
+		return
+	}
+	printf '%s\n' "$result" | awk -v dev="$dev" '
+		{ for (i=1; i<NF; i++) if ($i=="dev") { print ($(i+1)==dev ? "cellular" : "other"); exit } }
+	'
+}
+
+check_route() {
+	local family="$1" dest="$2" selected bound errors rc
+	selected=$(route "$family" "$dest")
+	bound=$(route "$family" "$dest" oif "$dev")
+	echo "ipv$family selected=${selected:-unknown} bound_route=${bound:-unknown}"
+	if [ "$bound" != cellular ]; then
+		echo "SKIP IPV${family}_NO_CONFIRMED_BOUND_ROUTE"
+		incomplete=1
+		return
+	fi
+	if [ "$probe" != 1 ]; then
+		echo "SKIP IPV${family}_PROBE_DISABLED"
+		return
+	fi
+	# BusyBox can warn on a failed SO_BINDTODEVICE and still receive a
+	# response. Reject all such results, including a zero exit status.
+	same_device 2>/dev/null || unknown USB_CHANGED
+	errors=$(ping "-$family" -I "$dev" -c 1 -W 3 -w 4 "$dest" 2>&1 >/dev/null)
+	rc=$?
+	same_device 2>/dev/null || unknown USB_CHANGED
+	if [ -n "$errors" ] || [ "$(route "$family" "$dest" oif "$dev")" != cellular ]; then
+		echo "INCOMPLETE IPV${family}_PROBE_UNCONFIRMED"
+		incomplete=1
+	elif [ "$rc" != 0 ]; then
+		echo "INCOMPLETE IPV${family}_NO_ECHO_REPLY"
+		incomplete=1
+	else
+		echo "PASS IPV${family}_CELLULAR_ECHO"
+	fi
+}
+
+incomplete=0
+failed=0
+command -v jsonfilter >/dev/null && command -v ip >/dev/null || unknown NETWORK_TOOLS
+status=$(ifstatus cellular 2>/dev/null) || unknown CELLULAR_STATUS
+[ "$(field '@.proto')" = dhcp ] || unknown CELLULAR_PROTOCOL
+if [ "$(field '@.up')" != true ] || [ -z "$(field "@['ipv4-address'][0].address")" ]; then
+	echo 'FAIL NO_DHCPV4_LEASE'
+	failed=1
+elif [ "$(field '@.l3_device')" != "$dev" ]; then
+	echo 'FAIL IPV4_DEVICE_MISMATCH'
+	failed=1
+else
+	echo 'PASS DHCPV4_ADDRESS'
+	check_route 4 1.1.1.1
+fi
+
+# IPv6 availability and delegation are independent of the IPv4 lease.
+if ! status=$(ifstatus cellular6 2>/dev/null) || [ "$(field '@.up')" != true ]; then
+	echo 'INFO CELLULAR6_DOWN_OR_ABSENT'
+elif [ "$(field '@.l3_device')" != "$dev" ]; then
+	echo 'INFO IPV6_DEVICE_MISMATCH'
+	incomplete=1
+else
+	if [ -n "$(field "@['ipv6-prefix'][0].address")" ]; then
+		echo 'INFO IPV6_PD_PRESENT'
+	else
+		echo 'INFO IPV6_NO_PD'
+	fi
+	if field "@['ipv6-address'][*].address" | grep -Eq '^[23][[:xdigit:]]{3}:'; then
+		echo 'INFO IPV6_GLOBAL_ADDRESS'
+		check_route 6 2606:4700:4700::1111
+	else
+		echo 'INFO IPV6_NO_GLOBAL_ADDRESS'
+	fi
+fi
+same_device 2>/dev/null || unknown USB_CHANGED
+[ "$failed" = 0 ] || exit 1
+[ "$incomplete" = 0 ] || exit 3
+exit 0

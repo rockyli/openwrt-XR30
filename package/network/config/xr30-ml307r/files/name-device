@@ -1,26 +1,39 @@
 #!/bin/sh
 # Identify the USB function even when attached through a hub.
-matches_modem() {
-	local path="$1/device" driver vendor product label
-	driver=$(readlink "$path/driver") || return 1
-	case "${driver##*/}" in cdc_ether|rndis_host|ipheth) ;; *) return 1 ;; esac
-	read -r vendor < "$path/../idVendor" || return 1
-	read -r product < "$path/../idProduct" || return 1
-	case "$vendor:$product:${driver##*/}" in
-		05ac:*:ipheth) return 0 ;;
-		2ecc:3012:cdc_ether) return 0 ;;
-		18d1:d001:rndis_host|18d1:d001:cdc_ether)
-			IFS= read -r label < "$path/../product" && [ "$label" = 'HandsomeMod Device' ] ;;
+# A descriptor alone is insufficient for adoption. In particular, any
+# Apple USB product is only a candidate until ipheth actually binds.
+usb_kind() {
+	local path="$1" vendor product label
+	read -r vendor < "$path/idVendor" || return 1
+	read -r product < "$path/idProduct" || return 1
+	case "$vendor:$product" in
+		05ac:*) echo apple ;;
+		2ecc:3012) echo ml307r ;;
+		18d1:d001)
+			IFS= read -r label < "$path/product" &&
+				[ "$label" = 'HandsomeMod Device' ] && echo ufi ;;
 		*) return 1 ;;
 	esac
 }
 
-if [ "$1" = --matches ]; then
-	matches_modem "$2"
-	exit $?
-fi
+matches_function() {
+	local driver kind
+	driver=$(readlink "$1/driver") || return 1
+	case "${driver##*/}" in cdc_ether|rndis_host|ipheth) ;; *) return 1 ;; esac
+	kind=$(usb_kind "$1/..") || return 1
+	case "$kind:${driver##*/}" in
+		apple:ipheth|ml307r:cdc_ether|ufi:rndis_host|ufi:cdc_ether) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+
+case "$1" in
+	--usb-kind) usb_kind "$2"; exit $? ;;
+	--matches-function) matches_function "$2"; exit $? ;;
+	--matches) matches_function "$2/device"; exit $? ;;
+esac
 netdev=$1
-matches_modem "$netdev" || exit 0
+matches_function "$netdev/device" || exit 0
 name=${netdev##*/}
 
 # Retained installations may still bind cellular to the original name.
