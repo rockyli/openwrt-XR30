@@ -91,23 +91,59 @@ that intentionally disables HTTPS is retained too; this fix does not override it
 
 ## Health and access checks
 
-The build artifact includes `check-management-https.sh`. Copy it to `/tmp` on
-the router and run it after first boot and again after reboot:
+Copy the current `tests/xr30/check-management-https.sh` to the router's `/tmp`.
+Images with `xr30-diagnostics` also provide `xr30-check-management` with the
+same options. See the [preflight and first-boot procedure](UPGRADE-DIAGNOSTICS.md).
+The original Build 24 artifact predates these options. Run the read-only
+checks after normal startup, before installing PSG or extra packages. Copy
+the script again after reboot and repeat the checks for this device.
 
 ```sh
-sh /tmp/check-management-https.sh
+sh /tmp/check-management-https.sh --basic
+sh /tmp/check-management-https.sh --basic --ssh --tailscale
+sh /tmp/check-management-https.sh --full
 ```
 
-It is read-only and returns nonzero on failure, including a missing test tool.
-It checks the native `main` instance, default 80/443 ports, IPv4 and configured
-IPv6 listeners, and a loopback HTTPS HEAD request with connection/total timeout.
-It reports distinct causes for stopped uhttpd, missing TLS library, missing
-generator, missing/empty certificate or key, absent listener, and failed HTTP
-response. `2xx` and `3xx` responses pass; error responses fail. Listening sockets
-are read from `/proc/net/tcp*`, so `ss` and diagnostic kernel modules are not
-required. `curl` is required only on the test device; if absent, record the
-initial certificate/listener state first, then install **only** `curl` from the
-matching official feed and rerun. Do not install px5g to make a candidate pass.
+- **Basic** runs with the stock #24 tools. It checks native uhttpd, the TLS
+  library and generator, UCI HTTPS settings, readable nonempty certificate
+  and key files, and TCP listeners on ports 80 and 443 (IPv4 and configured
+  IPv6) via `/proc/net/tcp*`. It skips the TLS handshake and HTTP response.
+  Nonempty files can still be corrupt, expired or mismatched.
+- **Full** (the default) adds a loopback HTTPS HEAD request using curl with a
+  five-second connection timeout and a 15-second total timeout. Probe 0 is
+  loopback. Additional `https://.../` arguments are probed in order starting
+  at 1. Supply only addresses you control, without credentials. The report
+  omits URLs. Only 2xx and 3xx pass. No redirects are followed. If curl is
+  missing, save the local results before installing **only** curl from the
+  matching feed and rerunning. Never install px5g to make a candidate pass.
+- **`--ssh`** checks for an IPv4 TCP listener on the default port 22. Verify
+  server identity and authentication separately with a new SSH connection.
+- **`--tailscale`** checks autostart and the local daemon's `BackendState`
+  and `Self.Online`. Use this on an enrolled node. If autostart is disabled,
+  the check is incomplete. A logged-out, stopped or offline node fails.
+  Unavailable or transitional status is inconclusive. Running alone cannot
+  establish that the old identity survived.
+
+For a retained upgrade, privately save the old `Self.ID` from `tailscale
+status --json` off-device before upgrading. Copy only that single line to a
+root-only temporary file after boot. Do not supply a daemon state file,
+authentication key or JSON dump. Require the identity match with
+
+```sh
+sh /tmp/check-management-https.sh --basic --ssh --expect-node-file /tmp/previous-node-id
+```
+
+This enables the Tailscale checks and treats disabled autostart or a different
+ID as a failure. A missing reference or unobservable ID leaves the check
+incomplete. Remove the temporary reference after testing. Keep private IDs,
+host keys and fingerprints out of public reports.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Selected checks passed. `MANAGEMENT_HTTPS_BASIC_OK` excludes the HTTPS request. `MANAGEMENT_HTTPS_OK` includes it. |
+| 1 | At least one observed fault, even if another check was skipped. Review the individual `FAIL` lines. |
+| 2 | Usage error, including an extra URL in basic mode. |
+| 3 | Incomplete evidence for a requested check, including missing curl in full mode. Review the `SKIP` lines and rerun. |
 
 For default-image acceptance, both IPv4 and IPv6 port checks must PASS; an IPv6
 SKIP is not a pass. A loopback success does not establish external reachability
@@ -122,13 +158,13 @@ Use the actual LAN address when settings were retained. Confirm HTTP/80 too.
 A self-signed-certificate warning is expected and differs from connection
 refused. `-k` tests TLS service availability, not certificate trust/identity.
 
-After baseline acceptance, deploy the usual OpenClash/Tailscale/Sidecar setup.
-Repeat the health and LAN checks, and access HTTPS from a **different Tailnet
-client** using the router's actual Tailnet IP, subject to the intended firewall
-and Tailnet access policy. Do not open WAN management ports for this test.
-Verify the existing application functions still work and repeat after reboot.
-An optional `https://.../` argument to the script tests an additional URL from
-the router; it does not replace the external client/firewall test.
+Before restoring optional applications, use a **different Tailnet client**
+to verify the expected node and SSH host key, open a fresh SSH session,
+compare the HTTPS certificate fingerprint against a trusted local reference
+and log in to LuCI to confirm the status page. Use the existing firewall and
+Tailnet policy. Keep WAN management ports closed. Repeat after reboot and
+again after deploying any optional applications. Record external results
+separately, including any checks that could not be performed.
 
 ## Missing credential recovery and preservation
 
