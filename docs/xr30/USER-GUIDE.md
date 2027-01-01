@@ -17,8 +17,9 @@
 ## 2　选择并核对文件
 
 - 优先查[发布页](https://github.com/rockyli/openwrt-XR30/releases)和相应说明。参与开发测试时，在[开发构建](https://github.com/rockyli/openwrt-XR30/actions/workflows/xr30-build.yml)选中精确提交和成功的运行尝试。登录 GitHub 下载对应制品。工作流保留 14 天，不能保证随时可下载。
+- [首版 r1](https://github.com/rockyli/openwrt-XR30/releases/tag/xr30-25.12.7-r1) 的升级 ITB、构建资料 ZIP 和 `SHA256SUMS` 放在同一目录，直接校验两个文件。ZIP 仅供查阅，不能刷写。原生保留只覆盖 Build 22 和精简 Build 19，清空只覆盖 Build 22。自定义归档曾丢配置，应用请单独恢复。
 - 开发包完整解压。`openwrt-commit.txt` 应与目标提交一致。确认 `VALIDATION_OK.txt` 存在且 `VALIDATION_PENDING.txt` 不存在。`HTTPS_HARDWARE_PENDING.txt` 表示仍需另做实机验收。失败或中断的任务也有可能上传文件。
-- 在解压目录核对 `SHA256SUMS`，包括两份镜像和匹配软件包。Linux 使用 `sha256sum -c SHA256SUMS`，macOS 使用 `shasum -a 256 -c SHA256SUMS`。Windows 可用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 逐个传入文件并与清单逐字对照。ZIP 摘要与 ITB 摘要是不同对象。同包清单只能发现不一致，还要核准来源、提交和发布者。
+- 开发包在解压目录核对两份镜像和匹配软件包。两类下载均按各自的清单校验。Linux 使用 `sha256sum -c SHA256SUMS`，macOS 使用 `shasum -a 256 -c SHA256SUMS`。Windows 可用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 逐个传入文件并与清单逐字对照。ZIP 摘要与 ITB 摘要是不同对象。同包清单只能发现不一致，还要核准来源、提交和发布者。
 
 |文件名包含|用途|
 |---|---|

@@ -4,9 +4,15 @@
 
 ## 未发布
 
+- 自动工具检查跟随 XR30 的版本锁定文件。此 CI 调整晚于 Build 24，不改变首版镜像。
+
+## [xr30-25.12.7-r1](https://github.com/rockyli/openwrt-XR30/releases/tag/xr30-25.12.7-r1) · 2027-01-01
+
+- 首次限定范围发布。沿用 [Build 24](https://github.com/rockyli/openwrt-XR30/actions/runs/51122029441) 的原始 sysupgrade 镜像。仅适用于已迁移的 DDR4/eMMC 增强版。已验证的来源、配置丢失事件和 USB 限制见[首版标准](docs/xr30/RELEASE.md)和[测试矩阵](docs/xr30/TEST-MATRIX.md)。
+
 - 同步 [OpenWrt 25.12.7](https://lists.openwrt.org/pipermail/openwrt-announce/2026-December/000092.html) 的安全修复和 Filogic 软件源。保留 XR30 的 HTTPS 凭据备份规则，更新 `uhttpd` 和 `wifi-scripts` 定制包修订号，CI 增加版本一致性检查。
 - 补充设备识别、升级与反馈指南，统一发布清单和按场景验收的格式。
-- 开发流水线增加目标 rootfs 的 mt76 包与模块名核对，并补充设备镜像配方变化时的 PR 回归检查。尚待下一次完整构建验证。
+- 开发流水线增加目标 rootfs 的 mt76 包与模块名核对，并补充设备镜像配方变化时的 PR 回归检查。Build 24 完整构建通过。
 
 ## 开发里程碑
 

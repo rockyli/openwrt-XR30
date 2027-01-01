@@ -301,6 +301,9 @@ definition is unchanged. It is not presented as a working WPS button.
 
 ## Validation status and remaining work
 
+The [first release](RELEASE.md) uses Build 24 on migrated DDR4/eMMC units only.
+See the [test matrix](TEST-MATRIX.md) for upgrade paths, USB failures and recovery limits.
+
 The [development build #22 matrix](TEST-MATRIX.md) records two settings-preserving
 upgrades and limited SAE mesh and roaming tests. See [release criteria](RELEASE.md)
 for the remaining work. The development workflow now also checks mt76 package

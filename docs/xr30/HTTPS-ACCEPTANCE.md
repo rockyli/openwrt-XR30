@@ -1,7 +1,9 @@
 # XR30 HTTPS release acceptance
 
-Status: **full hardware matrix pending**. [Build #22](TEST-MATRIX.md) has partial
-settings-preserving upgrade results. Local regression tests and
+**Full hardware matrix pending.** The [first release criteria](RELEASE.md)
+apply only to the original Build 24 upgrade image on migrated XR30 units.
+The rows below describe that image. See the [device records](TEST-MATRIX.md)
+for the failed custom archive and the separate controlled upgrades. Local regression tests and
 CI image checks are not evidence of a completed flash, boot or upgrade test.
 Do not mark a release accepted solely because `uhttpd status` says running or
 `VALIDATION_OK.txt` exists. Retain this completed matrix with each release's
@@ -49,9 +51,9 @@ flash a device running vendor stock firmware.
 | Clean install directly into candidate, without official-system initialization | No | New unique pair generated at first normal boot | PENDING |
 | Official OpenWrt → candidate | Yes | Existing pair retained if included in source backup list | PENDING |
 | Official OpenWrt → candidate | No | New pair generated | PENDING |
-| Previous XR30 firmware → candidate | Yes | Existing pair retained if included in source backup list | PENDING |
-| Previous XR30 firmware → candidate | No | New pair generated | PENDING |
-| Fixed candidate → subsequent fixed build | Yes | Existing pair retained by native keep list | PENDING |
+| Previous XR30 firmware → candidate | Yes | Existing pair retained if included in source backup list | Native Build 19 minimal and Build 22 retained the pair. Build 19 tested to the login form. One separate custom migration lost settings. |
+| Previous XR30 firmware → candidate | No | New pair generated | Build 22 → 24 passed with new credentials and LAN browser login. |
+| Fixed candidate → subsequent fixed build | Yes | Existing pair retained by native keep list | Build 22 → 24 retained the pair through reboot. Independent Tailnet login confirmed. Same run as the native Build 22 row. |
 
 For every row: record source/destination commit, image SHA256, retention choice,
 first-boot health, LAN access, reboot health and credential retained/regenerated
@@ -142,7 +144,15 @@ above. Missing/corrupt/expired credentials are different cases: the init script
 does not validate and replace a nonempty pair, so record HTTPS request errors
 and investigate without silently rotating user-provided credentials.
 
+Build 24 also passed isolated tests for absent and empty credential files.
+The full live-service recovery tests, browser checks on every path and
+application regression suite remain open. A settings-discarding upgrade
+does not test first installation. The first release excludes these claims.
+
 ## Release gate
+
+This checklist tracks the full gate. The scoped first release leaves
+unverified items open and preserves the original CI evidence.
 
 - [ ] Exact candidate config and installed-package manifest include the HTTPS dependencies.
 - [ ] `https-image-check.log` passes; firmware contains no generated credentials.

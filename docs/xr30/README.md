@@ -7,7 +7,7 @@ branch is based on `v25.12.5` (`f0a60eee2fe051741c643ea6118718aae1ef17fb`).
 The initial [XR30 personal profile](PROFILE.md) adds an XR30 build option and
 runtime model while retaining RAX3000M compatibility. This remains an independent downstream customization.
 The [#22 results](TEST-MATRIX.md) cover selected hardware scenarios on two
-eMMC devices. Full release acceptance is pending.
+eMMC devices. [Build 24](RELEASE.md) has a limited release for migrated DDR4/eMMC units. The full hardware matrix remains open.
 
 The current integration baseline is `v25.12.7`
 (`9b2171e9c4934faed2e074f9075c26686b55b505`). The official build metadata and

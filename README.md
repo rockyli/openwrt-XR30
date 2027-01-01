@@ -4,17 +4,17 @@
 
 个人维护的 OpenWrt 衍生固件，面向使用 **DDR4 和 eMMC** 的 XR30。适合需要在有线和 USB 蜂窝之间切换、通过 Tailscale 管理设备，或用两台 AP 做网络实验的用户。
 
-**开发中 · 目标基线 OpenWrt 25.12.7 · `xr30-25.12`**
+**[XR30 25.12.7-r1](https://github.com/rockyli/openwrt-XR30/releases/tag/xr30-25.12.7-r1) · 首版仅供已迁移的 DDR4/eMMC 设备 · 开发分支 `xr30-25.12`**
 
 [OpenWrt 25.12.7 公告](https://lists.openwrt.org/pipermail/openwrt-announce/2026-December/000092.html)列出了 uhttpd 的严重安全修复。运行旧版的设备应限制管理页面仅对可信终端开放。新基线的验收进度见[测试矩阵](docs/xr30/TEST-MATRIX.md)。
 
-[开发构建 #22](https://github.com/rockyli/openwrt-XR30/actions/runs/48915333580) 有两台设备从 #21 保留配置升级的记录。全新安装、完整恢复和部分 USB 场景仍待验收。当前没有稳定版。
+首版沿用 Build 24 原始镜像。已测 Build 22 清空或原生保留升级、Build 19 精简配置原生保留。**一次自定义业务包升级丢失配置，原因未明。** 请使用有线 WAN、准备机外备份和现场接管，暂缓无人值守生产升级。详见[首版标准](docs/xr30/RELEASE.md)。
 
 ## 先确定设备
 
 |当前设备|适用范围|
 |---|---|
-|XR30 / RAX3000Z 增强版，DDR4、eMMC，已完成兼容的 OpenWrt 引导与分区迁移|先核对 [FIT 与分区要求](docs/xr30/PROFILE.md)，再评估开发镜像|
+|XR30 / RAX3000Z 增强版，DDR4、eMMC，已完成兼容的 OpenWrt 引导与分区迁移|先核对 [FIT 与分区要求](docs/xr30/PROFILE.md)，再核对 448 MiB production 分区及来源版本|
 |仍在运行原厂系统，或不确定引导和分区|停在设备识别。开发包不提供原厂直刷流程|
 |NAND、DDR3、其他 RAX3000M 或不明变体|没有本项目对应实机依据，请勿套刷|
 
@@ -34,7 +34,7 @@
 ## 首次使用
 
 1. 在 [发布页](https://github.com/rockyli/openwrt-XR30/releases) 查看正式版本。测试人员可登录 GitHub 打开 [开发构建](https://github.com/rockyli/openwrt-XR30/actions/workflows/xr30-build.yml)，选择成功的精确提交。制品保留期设置为 14 天，过期后不要用其他版本替代。
-2. 按[用户指南](docs/xr30/USER-GUIDE.md)检查 SHA-256、验证标记、设备兼容性、备份和本地恢复路径。常规升级只选 XR30 的 `squashfs-sysupgrade.itb`。失败任务也可能附带诊断文件。
+2. 按[用户指南](docs/xr30/USER-GUIDE.md)检查 SHA-256、设备兼容性、备份和本地恢复路径。常规升级只选 XR30 的 `squashfs-sysupgrade.itb`。失败任务也可能附带诊断文件。
 3. 全新配置请在隔离环境中从 LAN 访问 [LuCI](https://192.168.10.1/)。**5 GHz 默认开启且出厂口令公开**，立即设置管理密码、独有无线口令和实际使用地区。2.4 GHz 默认关闭。保留升级沿用已有配置。
 
 只有 USB 上联时，软重启后上网棒可能没有重新枚举，远程管理会随之中断。无独立恢复手段请暂停远程升级。蜂窝自身有 IPv6 地址也不代表下挂设备获得公网前缀。详见[已知问题及排查](docs/xr30/USER-GUIDE.md)和[验收边界](docs/xr30/TEST-MATRIX.md)。
