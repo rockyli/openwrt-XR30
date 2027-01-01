@@ -1,0 +1,62 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Boot observer. One fixed-format record per event, only in this boot's tmpfs.
+umask 077
+dir=/tmp/xr30-restore
+read -r board < /tmp/sysinfo/board_name && [ "$board" = "cmcc,rax3000m" ] || exit 0
+read -r model < /tmp/sysinfo/model && [ "$model" = XR30 ] || exit 0
+
+flag() {
+	if [ "$@" ]; then printf ' 1'; else printf ' 0'; fi
+}
+
+overlay() {
+	awk '
+		$2 == "/overlay" && $1 == "/dev/fitrw" && $3 == "f2fs" && $4 ~ /(^|,)rw(,|$)/ { disk=1 }
+		$2 == "/" && $3 == "overlay" && $4 ~ /(^|,)rw(,|$)/ { root=1 }
+		END { printf " %d %d", disk, root }
+	' /proc/mounts
+	flag "$(readlink /overlay/.fs_state)" = 2
+}
+
+record() {
+	case "$1" in
+		start) printf '1' ;;
+		mounted) printf '%s' "$2"; overlay ;;
+		archives)
+			flag -f /sysupgrade.tgz
+			flag -f /tmp/sysupgrade.tar
+			;;
+		tgz|tar) printf '%s' "$2" ;;
+		preinit)
+			# Before normal services can generate replacements.
+			for path in /etc/config/network /etc/config/wireless /etc/config/firewall \
+				/etc/uhttpd.crt /etc/uhttpd.key /etc/dropbear/authorized_keys \
+				/etc/tailscale/tailscaled.state; do
+				flag -f "$path" -a -s "$path"
+			done
+			;;
+		done)
+			printf '%s %s %s' "$2" "$3" "$4"
+			overlay
+			flag -f /sysupgrade.tgz
+			flag -f /tmp/sysupgrade.tar
+			;;
+	esac
+	printf '\n'
+}
+
+case "$1" in
+	start) mkdir "$dir" || exit 0 ;;
+	mounted|archives|tgz|tar|preinit|done)
+		[ ! -L "$dir" ] && [ -f "$dir/start" ] && [ ! -L "$dir/start" ] || exit 0
+		;;
+	*) exit 0 ;;
+esac
+# Only boot status codes may be persisted as arguments.
+for code in "$2" "$3" "$4"; do
+	case "$code" in ''|[0-9]|[0-9][0-9]|[0-9][0-9][0-9]) ;; *) exit 0 ;; esac
+done
+# Do not append to an existing file or follow an archive-provided link.
+set -C
+[ ! -e "$dir/$1" ] && [ ! -L "$dir/$1" ] && record "$@" > "$dir/$1"

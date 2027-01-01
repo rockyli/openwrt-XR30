@@ -33,15 +33,32 @@ compose_rootfs_mount_options() {
 	echo $mount_options
 }
 
+# The optional observer must never decide whether restoration proceeds.
+xr30_restore_event() {
+	local observer=/usr/libexec/xr30-restore-event
+	[ ! -x "/rom$observer" ] || observer="/rom$observer"
+	[ ! -x "$observer" ] || "$observer" "$@" >/dev/null 2>&1 || :
+}
+
 do_mount_root() {
+	local restore_rc
+	xr30_restore_event start
 	mount_root start "$(compose_rootfs_mount_options)"
+	xr30_restore_event mounted "$?"
 	boot_run_hook preinit_mount_root
+	xr30_restore_event archives
 	[ -f /sysupgrade.tgz -o -f /tmp/sysupgrade.tar ] && {
 		echo "- config restore -"
 		cp /etc/passwd /etc/group /etc/shadow /tmp
 		cd /
-		[ -f /sysupgrade.tgz ] && tar xzf /sysupgrade.tgz
-		[ -f /tmp/sysupgrade.tar ] && tar xf /tmp/sysupgrade.tar
+		[ -f /sysupgrade.tgz ] && {
+			tar xzf /sysupgrade.tgz
+			xr30_restore_event tgz "$?"
+		}
+		[ -f /tmp/sysupgrade.tar ] && {
+			tar xf /tmp/sysupgrade.tar
+			xr30_restore_event tar "$?"
+		}
 		missing_lines /tmp/passwd /etc/passwd >> /etc/passwd
 		missing_lines /tmp/group /etc/group >> /etc/group
 		missing_lines /tmp/shadow /etc/shadow >> /etc/shadow
@@ -49,6 +66,9 @@ do_mount_root() {
 		# Prevent configuration corruption on a power loss
 		sync
 	}
+	restore_rc=$?
+	xr30_restore_event preinit
+	return "$restore_rc"
 }
 
 [ "$INITRAMFS" = "1" ] || boot_hook_add preinit_main do_mount_root

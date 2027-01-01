@@ -3,9 +3,15 @@
 
 START=95
 boot() {
+	local mount_rc tgz_rc tar_rc observer=/usr/libexec/xr30-restore-event
 	mount_root done
+	mount_rc=$?
 	rm -f /sysupgrade.tgz && sync
+	tgz_rc=$?
 	rm -f /tmp/sysupgrade.tar && sync
+	tar_rc=$?
+	[ ! -x "/rom$observer" ] || observer="/rom$observer"
+	[ ! -x "$observer" ] || "$observer" done "$mount_rc" "$tgz_rc" "$tar_rc" >/dev/null 2>&1 || :
 
 	# process user commands
 	[ -f /etc/rc.local ] && {
